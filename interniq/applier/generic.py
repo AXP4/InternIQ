@@ -97,6 +97,82 @@ FIX_JS = r"""
 """
 
 
+# Ant Design dropdowns (Dayforce): a styled box around an invisible search input, with only
+# the options on screen in the page. They get field ids after the normal ones.
+ANT_JS = r"""
+() => {
+  const text = e => (e ? e.innerText.replace(/\s+/g, ' ').trim() : '');
+  const out = [];
+  let n = 0;
+  for (const el of document.querySelectorAll('.ant-select')) {
+    const input = el.querySelector('input');
+    if (!el.offsetWidth || !input || el.classList.contains('ant-select-disabled')) continue;
+    const id = 'a' + (++n);
+    input.dataset.iiq = id;
+    el.dataset.iiqToggle = id;
+    el.dataset.iiqAnt = '1';
+    const item = el.closest('.ant-form-item');
+    const label = text(item && item.querySelector('label')) || el.getAttribute('aria-label') ||
+      input.getAttribute('aria-label') || '';
+    out.push({id, label, kind: 'select', required: input.getAttribute('aria-required') === 'true',
+              value: text(el.querySelector('.ant-select-selection-item'))});
+  }
+  return out;
+}
+"""
+
+
+def ant_items(page: Page, field_id: str):
+    """The options on screen of this dropdown only (another one may still be closing)."""
+    listbox = page.locator(f'[data-iiq-toggle="{field_id}"] input').first.get_attribute("aria-controls", timeout=5000)
+    return page.locator(f'.ant-select-dropdown:has([id="{listbox}"]) .ant-select-item-option:visible')
+
+
+def is_ant(page: Page, field_id: str) -> bool:
+    return page.locator(f'[data-iiq-toggle="{field_id}"][data-iiq-ant]').count() > 0
+
+
+_ant_options: dict[tuple, list[str]] = {}  # (site, label) -> options, for this run
+
+
+def ant_open(page: Page, field_id: str, search: str = "", texts: bool = False) -> list:
+    """Open the dropdown; returns its options (long lists only show the first ones, so a
+    searchable box can be narrowed by typing)."""
+    toggle = page.locator(f'[data-iiq-toggle="{field_id}"]')
+    toggle.scroll_into_view_if_needed(timeout=5000)
+    toggle.locator(".ant-select-selector").click(timeout=5000)
+    if search:
+        page.keyboard.type(search, delay=40)
+    page.wait_for_timeout(700)
+    items = ant_items(page, field_id)
+    return items.all_inner_texts() if texts else items.all()
+
+
+def ant_close(page: Page) -> None:
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+
+
+def ant_select(page: Page, field_id: str, value: str) -> str:
+    box = page.locator(f'[data-iiq-toggle="{field_id}"]')
+    shown = lambda: box.locator(".ant-select-selection-item").first.inner_text().strip() \
+        if box.locator(".ant-select-selection-item").count() else ""
+    if shown() and best_option([shown()], value) == shown():
+        return f"ok (already {shown()!r}; left alone)"
+    names = []
+    searches = ["", value] if box.locator("input:not([readonly])").count() else [""]
+    for search in searches:
+        found = [re.sub(r"\s+", " ", t).strip() for t in ant_open(page, field_id, search, texts=True)]
+        choice = best_option(found, value)
+        if choice:
+            ant_items(page, field_id).nth(found.index(choice)).click(timeout=5000)
+            page.wait_for_timeout(800)
+            return f"ok (selected {choice!r})" if shown() == choice else f"selection didn't stick (shows {shown()!r})"
+        names = names or found
+        ant_close(page)
+    return f"no option matches {value!r}; options are: {names[:60]}"
+
+
 def menu_options(page: Page, field_id: str, close: bool = True) -> list:
     toggle = page.locator(f'[data-iiq-toggle="{field_id}"]')
     toggle.scroll_into_view_if_needed()
@@ -110,6 +186,10 @@ def menu_options(page: Page, field_id: str, close: bool = True) -> list:
 
 
 def select_option(page: Page, field_id: str, value: str) -> str:
+    if is_ant(page, field_id):
+        return ant_select(page, field_id, value)
+    if not page.locator(f'[data-iiq="{field_id}"], [data-iiq-toggle="{field_id}"]').count():
+        return f"no field {field_id!r} on the page; use the ids from read_page"
     if not page.locator(f'[data-iiq-toggle="{field_id}"]').count():
         return ef.select_option(page, field_id, value)
     shown = page.evaluate(FIX_JS).get(field_id, {}).get("value", "")
@@ -186,9 +266,25 @@ def read_page(page: Page) -> dict:
     page.wait_for_timeout(1500)
     accept_consent(page)
     send_code_to_email(page)
-    fields = page.evaluate(ef.READ_FIELDS_JS)
+    ant = page.evaluate(ANT_JS)
+    ant_ids = {f["id"] for f in ant}
+    fields = [f for f in page.evaluate(ef.READ_FIELDS_JS) if f["id"] not in ant_ids]
     guesses = page.evaluate(LABEL_JS)
     fixes = page.evaluate(FIX_JS)
+    for f in ant:
+        key = (host(page), f["label"])
+        if key in _ant_options and not re.search(r"state|province|region", f["label"], re.I):
+            f["options"] = _ant_options[key]  # each list is opened once: long ones are heavy to draw
+        else:
+            try:
+                f["options"] = [re.sub(r"\s+", " ", t).strip() for t in ant_open(page, f["id"], texts=True)][:60]
+                ant_close(page)
+                if f["options"]:
+                    _ant_options[key] = f["options"]
+            except Exception:  # covered by an overlay: leave it unread
+                f["options"] = []
+        if len(f["options"]) >= 8:
+            f["note"] = "long list, only the first options are shown; select_option finds the others by name"
     for f in fields:
         fix = fixes.get(f["id"], {})
         if fix.get("menu"):
@@ -212,6 +308,7 @@ def read_page(page: Page) -> dict:
             f["label"] = (guesses.get(f["id"]) or "File upload")[:200]
             f["note"] = "upload only the document this box's label names"
             f["value"] = ", ".join(field(page, f["id"]).evaluate("e => [...e.files].map(x => x.name)"))
+    fields += ant
     if password_page(page):
         fields = [f for f in fields if "password" not in f["label"].lower()]
     errors = sorted(set(page.evaluate(ef.ERRORS_JS)))[:15]

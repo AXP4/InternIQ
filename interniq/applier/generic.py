@@ -395,8 +395,8 @@ def open_application(page: Page, job_url: str) -> None:
     page.wait_for_timeout(6000)
     dismiss_cookies(page)
     accept_consent(page)
-    if not (captcha_box(page) and visible_inputs(page) >= 3):
-        wait_out_bot_check(page, "opening the application")  # a box inside the form waits for submit()
+    if not (captcha_box(page) and (visible_inputs(page) >= 3 or password_page(page))):
+        wait_out_bot_check(page, "opening the application")  # a box inside a form waits for its button
 
 
 # ---------- "I'm not a robot" box inside the form ----------
@@ -431,19 +431,17 @@ def card_notes(page: Page) -> list[str]:
             "and press Submit as soon as you tick it."]
 
 
-def wait_for_tick(page: Page) -> None:
+def wait_for_tick(page: Page, message: str = "Approved. Now tick \"I'm not a robot\" at the bottom of the form "
+                                             "in the InternIQ window; I press Submit right after.") -> None:
     if captcha_ticked(page):
         return
-    discord_bot.call(discord_bot.send(
-        "DISCORD_QUESTIONS_CHANNEL_ID",
-        "🤖 Approved. Now tick \"I'm not a robot\" at the bottom of the form in the InternIQ window; "
-        "I press Submit right after."))
+    discord_bot.call(discord_bot.send("DISCORD_QUESTIONS_CHANNEL_ID", f"🤖 {message}"))
     for _ in range(180):  # up to 30 minutes
         page.wait_for_timeout(2000)
         if captcha_ticked(page):
             page.wait_for_timeout(1000)
             return
-    raise Blocked("The \"I'm not a robot\" box was not ticked within 30 minutes; nothing was submitted")
+    raise Blocked("The \"I'm not a robot\" box was not ticked in time; nothing was sent")
 
 
 COOKIE_TEXT = re.compile(r"^\s*(reject (all|optional)( cookies)?|necessary (cookies )?only|only necessary|"
@@ -533,7 +531,8 @@ _consented: list[str] = []
 def accept_consent(page: Page) -> None:
     for dialog in page.locator(POPUPS).all():
         text = re.sub(r"\s+", " ", dialog.inner_text())
-        if not CONSENT_DIALOG.search(text) or re.search(r"marketing|newsletter|sms|text message", text, re.I):
+        if not CONSENT_DIALOG.search(text) or re.search(
+                r"marketing|newsletter|sms|text message", text[:400], re.I):  # a full statement mentions them in passing
             continue
         try:
             button = next((b for b in dialog.locator("button:visible, [role='button']:visible").all()
@@ -671,6 +670,8 @@ def sign_in(page: Page, slot: int) -> None:
     button = next((b for b in buttons(page) if SIGN_IN_TEXT.match(button_text(b))), None)
     if button is None:
         raise Blocked(f"No Log in button on {host(page)}")
+    wait_for_tick(page, f"Tick \"I'm not a robot\" on the {host(page)} sign-in page in the InternIQ window; "
+                        "I sign in right after.")
     button.click()
     page.wait_for_timeout(7000)
     if verify_email_if_asked(page):
@@ -691,14 +692,30 @@ def fill_new_password(page: Page) -> None:
     print(f"  new account password: slot {slot}")
 
 
+PRIVACY_LINK_TEXT = re.compile(r"^\s*(read and accept|review and accept)\b.{0,60}(privacy|terms|consent)", re.I)
+
+
+def accept_privacy_link(page: Page) -> None:
+    """SuccessFactors keeps its privacy statement behind a link that opens an Accept popup."""
+    link = next((a for a in page.locator("a:visible").all() if PRIVACY_LINK_TEXT.match(button_text(a))), None)
+    if link is not None:
+        link.click()
+        page.wait_for_timeout(4000)
+        accept_consent(page)
+
+
 def register(page: Page, button) -> None:
     """Press Register, moving to the next slot while the site calls the password too weak."""
     _register["slot"] = 0
+    accept_privacy_link(page)
     while True:
         fill_new_password(page)
+        wait_for_tick(page, f"I'm creating your account on {host(page)}. Tick \"I'm not a robot\" in the InternIQ "
+                            "window; I press Create Account right after.")
         button.click()
         page.wait_for_timeout(6000)
-        wait_out_bot_check(page, "creating the account")
+        if captcha_box(page) is None:  # a box still in the form means the site answered with errors
+            wait_out_bot_check(page, "creating the account")
         if not register_form(page):
             db.set_setting(db.connect(), f"password_slot:{host(page)}", str(_register["slot"]))
             print(f"  account created on {host(page)} (slot {_register['slot']} remembered)")

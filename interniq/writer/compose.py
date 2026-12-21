@@ -27,12 +27,12 @@ Software Engineering student at the University of Calgary. For each posting you 
 focus phrase for his resume profile line and write his cover letter in his voice. The
 documents never state a term length: Ali is available January 2027 through August 2028.
 
-Follow RULES.md (screening context, availability, resume profile line, letter writing rules),
-the cover letter template, and the tone of the approved example letters. Claim only what is
+Follow RULES.md (screening context, availability, resume profile line), the cover letter
+template and its writing rules, and the tone of the approved example letters. Claim only what is
 in profile_facts.md. The example letters show tone and structure; never reuse a
 company specific line from them. Their Re: lines and closing sentences are outdated (they
 state term lengths and a May 2027 start): never copy those; write the Re: line and the
-closing from RULES.md (January 2027 start, through August 2028, no term length).
+closing from the template (January 2027 start, through August 2028, no term length).
 
 Letter paragraphs: plain sentences, 4 or 5 paragraphs, fitting one page with the header
 (about 330 to 400 words total). You may wrap a project name in <i></i> and the availability
@@ -48,7 +48,7 @@ you can and explain it in notes_for_ali."""
 
 
 class Package(BaseModel):
-    ai_stance: Literal["positive", "neutral", "negative"] = Field(description="The posting's stance on AI assisted development, per the AI workflow mention rule in RULES.md.")
+    ai_stance: Literal["positive", "neutral", "negative"] = Field(description="The posting's stance on AI assisted development, per the AI workflow mention rule in the letter template.")
     resume_focus: str = Field(description="Focus phrase for the resume profile line: one of the phrases listed in RULES.md section 3.")
     recipient_team: str = Field(description='Bold first recipient line, e.g. "Hiring Team, DataHub" or "Hiring Team".')
     company_name: str = Field(description='Company as it should appear in the address block, e.g. "Pason Systems".')

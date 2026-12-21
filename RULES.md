@@ -80,48 +80,14 @@ data analytics", "machine learning and software development", "AI, data, and sof
 development", "software development and test automation", "software development and
 automation".
 - "software development and AI assisted automation" is also allowed, but only when the posting
-  is AI positive (same test as the AI workflow mention in section 4).
+  is AI positive (it mentions AI assisted development, AI coding tools, Copilot, automation
+  with AI, or exploring AI).
 - No other focus phrases without asking Ali first.
 Keep the profile to 2 lines.
 
-## 4. Cover letter writing rules
-- One page. Four or five short paragraphs.
-- **No dashes of any kind** in the body (no em dash, en dash, or hyphen used as a dash).
-  Write compound words without hyphens (for example "client side", "16 month").
-- Sound like a real student, not AI. No "I am thrilled", "passionate about leveraging",
-  "in today's fast paced world", "I am confident that". Short, direct sentences.
-- Open with a specific reason this role or company fits Ali, not a generic opener.
-- Use only facts from `config/profile_facts.md`. Never invent numbers, tools, or results.
-- Name the posting's tools Ali does NOT have honestly, as "the parts I'd be learning".
-- If the posting asks a question to answer in the cover letter, answer it explicitly
-  (for example D-Pace's "Objective / Process / Outcome").
-- The closing sentence is exactly: "I can start in January 2027 and am available for any
-  term through August 2028, and would welcome the chance to talk." When the job is outside
-  Calgary, insert "am ready to relocate to {city}," before "and would welcome".
-- The Re: line is the job title only, with no term.
-- Header: "ALI ALANIZI (legal name: <legal name from answers.yaml>)" and the contact line.
-
-### AI workflow mention
-- If the posting is AI positive (mentions AI assisted development, AI coding tools, Copilot,
-  automation with AI, or exploring AI), mention that Ali builds with AI coding tools and frame
-  it as a strength: he designs the architecture, plans the build order, decides features, and
-  reviews, tests, and debugs everything himself.
-- If the posting is neutral or doesn't mention AI, never mention the AI workflow. Just say he
-  built the project.
-- If the posting is AI negative (bans AI tools or stresses writing everything by hand), never
-  mention it, and never list Claude, ChatGPT, or Gemini as skills in the letter.
-
-### Quality checks (run on every letter before saving)
-- No line may run past the page margin. If the Re: line is too long, shorten the job title or
-  wrap it.
-- The closing uses the exact availability sentence above and never mentions availability
-  past August 2028. The Re: line has no term.
-- Only write a cover letter if the posting requires or accepts one.
-- Every listed qualification Ali actually has must be addressed in the letter (for example
-  "strong interest in renewable energy" must mention renewable energy).
-- Never describe the same project in two paragraphs.
-- "The parts I'd be learning" names the top 2 or 3 tools only, never a long list.
-- The opening says what Ali brings to the role, never just "they will train me."
+## 4. Documents
+- Application documents follow Ali's private notes in `config/letter_template.md` (gitignored).
+- Only include a document the posting requires or accepts.
 
 ## 5. Form answer rules
 - Use `config/answers.yaml` first. If a question isn't there, ask Ali, then save it.

@@ -22,7 +22,7 @@ from interniq.elevate import clean_title
 from interniq.writer import package
 
 INSTRUCTIONS = """Write the email that carries a co-op application (resume, cover letter, and
-transcript are attached). Sound like a real student writing it himself: warm, plain, short.
+transcript are attached). Keep the tone warm, plain, and short.
 Rules:
 - Subject: the job title (as the employer wrote it, without Elevate's program codes) and
   "University of Calgary". No dashes or hyphens anywhere in the subject or body: write

@@ -4,9 +4,9 @@
 Think of InternIQ as a small team of workers passing a folder down a line:
 
 ```
- Elevate          Screener        Writer          Applier          Ali
- Crawler   --->   (Claude)  --->  (Claude)  --->  (Playwright  ---> (Discord
- (reads jobs)     apply/skip/ask  resume+letter    + Claude)        approve)
+ Elevate          Screener        Documents       Applier          Ali
+ Crawler   --->   (Claude)  --->  (PDFs)    --->  (Playwright  ---> (Discord
+ (reads jobs)     apply/skip/ask                   + Claude)        approve)
                                                    fills forms
                         \__________ SQLite database (the shared folder) __/
 ```
@@ -72,27 +72,17 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
 - `python -m interniq screen` screens every `new` posting; `python -m interniq decide`
   saves answers in bulk and updates the cards.
 
-### 4. Writer (`interniq/writer/`)
+### 4. Documents (`interniq/writer/`)
 - **Resume (`resume.py`):** built from structured data (`config/resume.yaml`) into a PDF
   that matches Ali's master resume (spacing measured from it). Only the profile line
   changes per job: the focus phrase, from the list in `RULES.md` section 3. Availability is
   always "January 2027 through August 2028". Never edit the old PDF with overlays.
-- **Cover letter (`compose.py` + `letter.py`):** Claude Sonnet returns structured JSON
-  (focus, the posting's AI stance, Re: line, paragraphs, learning gaps, notes for Ali)
-  using `RULES.md`, `config/profile_facts.md`, `config/letter_template.md`, and the four
-  approved letters in `data/base/example_letters/`, all in one cached system prompt.
-  `letter.py` renders it in the approved design. A letter is only written when the
-  posting asks for one.
 - **Transcript:** copied unchanged from `data/base/transcript.pdf` when required.
-- **File names:** default `Ali_Alanizi_Resume.pdf` and `Ali_Alanizi_Cover_Letter.pdf`;
-  if the posting specifies a naming convention, follow it exactly.
-- **Checks (`checks.py`):** no dashes or generated sounding phrases, 4 or 5 paragraphs,
-  exact closing sentence (relocation clause only outside Calgary), no term length or date
-  past August 2028, Re: line without a term, no lines past the margin, one page, allowed
-  focus phrase, no company names copied from the example letters. Failures go back to
-  Claude to fix, up to 2 rounds.
+- **File names:** default `Ali_Alanizi_<Document>.pdf`; if the posting specifies a naming convention, follow it exactly.
+- **Checks (`checks.py`):** one page, no lines past the margin, correct names, dates, and
+  availability.
 - **Output (`package.py`):** `data/output/<posting_id>/` holds the PDFs and `package.json`
-  (the plan, notes for Ali, and any unresolved problems).
+  (file list, notes, and any unresolved problems).
 - Fonts: `data/base/fonts/` (Carlito, Roboto) plus Windows Arial Bold.
 
 ### 5. Applier (`interniq/applier/`)
@@ -131,7 +121,7 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
   card. Avature (EA) treats any page it can't place in the step bar as final.
 - **Fix on a form card:** while a run has the form open behind a card (`live_form:<id>`
   setting), Fix means "change this answer": the run hands Ali's note to the filler, re-reads
-  the page, and posts a new card. Without a live form, Fix rewrites the resume and letter.
+  the page, and posts a new card. Without a live form, Fix rebuilds the package.
 - **Approval 2:** `submit()` presses the final button exactly once. If the site shows
   another page with questions instead of a confirmation (EA's extra pages, Greenhouse's
   emailed security code), it's filled (asking Ali when needed) and gets its own approval
@@ -150,12 +140,12 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
   Application" so it gets better over time.
 - Commands: `dryrun <id> <url>` (fill a decoy job on the same site, stop at Review),
   `apply <ids...>`, `email <ids...>`, `intend [id]`, `unblock`.
-- **Accumulate Online** postings (`elevate/apply.py`): no employer site. The tailored PDFs
+- **Accumulate Online** postings (`elevate/apply.py`): no employer site. The PDFs
   go into Ali's Elevate document library, the APPLY form gets a custom package built from
   them, and Submit Application is pressed only after approval, then confirmed in Elevate's
   Application Submitted list. `apply <ids...>` picks this path from the posting's procedure.
-- **Employer Email** postings (`applier/email_apply.py`, `email <ids...>`): the agent writes
-  the package and a short email (no dashes, no contractions), and the card shows To,
+- **Employer Email** postings (`applier/email_apply.py`, `email <ids...>`): the agent prepares
+  the package and a short email, and the card shows To,
   Subject, Body and the PDFs. Ali's Submit tap approves it; the waiting `email` run then
   sends it from his university Outlook and confirms it in Sent Items before recording it.
 - **Outlook** (`interniq/outlook.py`): Outlook on the web in the agent's browser (Ali's saved
@@ -219,4 +209,4 @@ InternIQ/
 
 ## Costs
 Claude API about $5 to $20 per month at Ali's volume. Haiku for screening keeps the
-cost low; Sonnet only for letters and forms.
+cost low; Sonnet only where it is needed.

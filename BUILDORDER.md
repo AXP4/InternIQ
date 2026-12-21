@@ -36,20 +36,18 @@ with something Ali can run and see working.
     Elevate), 10 Employer Email. Sites seen: iCIMS, Greenhouse, Workday, Avature,
     SuccessFactors, Oracle, Eightfold, ADP, Raise, Oleeo, Dayforce, BambooHR, custom.
 
-## Phase 3: Resume and cover letter generator ✅
+## Phase 3: Application documents ✅
 - ✅ Convert Ali's resume into `config/resume.yaml` and rebuild it as a PDF that looks
   like his current one (centered name, legal name line, same sections).
-- ✅ Port the cover letter design from `reference/letter_lib.py`.
-- ✅ Claude writes letter paragraphs from `profile_facts.md` and `RULES.md`.
-- ✅ Automatic checks: no dashes in letter body, one page, correct names and dates.
+- ✅ Port the other PDF designs from `reference/`.
+- ✅ Automatic checks: one page, margins, correct names and dates.
 - ✅ **Done when:** Ali gives 3 real postings and is happy with all 3 packages
   (South Bow 152720, SeisWare 152801, AMD 152559).
 - Notes:
-  - Fonts (Carlito for the resume, Roboto for the letter) live in `data/base/fonts/`; the
+  - Fonts live in `data/base/fonts/`; the
     resume name uses Windows Arial Bold, which matches the original Liberation Sans Bold.
-  - Ali added rules while reviewing the samples: AI workflow mention by posting stance,
-    margin check, letter only when the posting asks for one, top 3 learning gaps, and a
-    fixed resume focus phrase list.
+  - Ali added rules while reviewing the samples: a margin check and a fixed resume focus
+    phrase list.
   - Availability changed from a per posting term to one window: documents never state a
     term length, only "January 2027 through August 2028", with an exact closing sentence.
     Term choice moved to the applier (forms that force one).
@@ -87,14 +85,14 @@ with something Ali can run and see working.
 - Notes:
   - Cards go to `#approvals` with the PDFs attached: company, role, location, deadline,
     procedure and site, the form term, legal questions (`legal` flag), other flags,
-    unresolved check problems, earlier fix requests, and the writer's notes (trimmed
+    unresolved check problems, earlier fix requests, and notes (trimmed
     first to fit Discord's 2000 character limit).
   - Submit sets the application to `approved` (the gate the applier will require); the
     actual submission comes in Phase 6. Skip also saves a skip decision for the screener.
-  - Fix opens a text box; the writer revises the previous draft with Ali's request (in a
+  - Fix opens a text box; the package is revised with Ali's request (in a
     background thread so the bot stays responsive) and posts a new card.
   - New `applications` table tracks pending, fixing, approved, skipped, submitted.
-  - `python -m interniq propose <ids>` posts approval cards, writing missing packages.
+  - `python -m interniq propose <ids>` posts approval cards, building missing packages.
   - `!run` and `!pause` drive the daily run, so they move to Phase 8.
   - Tested on two dummy postings from Ali's phone (Submit, Skip, Fix); dummies deleted.
 
@@ -173,8 +171,8 @@ with something Ali can run and see working.
 - **Elevate block (2026-10-28):** Cloudflare blocked the agent's browser on Elevate's login.
   Nothing works around it: all Elevate work stops until Ali runs `unblock`, and "I intend
   to apply" clicks queue up and run in one visit with `intend`.
-- ✅ Employer Email postings (`applier/email_apply.py`): the agent drafts the email and
-  posts it as a card; Ali sends it from his Outlook and taps Submit ("I sent it"). Sent:
+- ✅ Employer Email postings (`applier/email_apply.py`): the email is
+  posted as a card; Ali sends it from his Outlook and taps Submit ("I sent it"). Sent:
   Terra Sense, SeisWare, Baytex, Validere.
 - ✅ **Catch-all driver** (`applier/generic.py`), used for any site without its own driver:
   Convverge (BambooHR), Tourmaline (company page), Morgan Stanley (Oleeo), Peters & Co.
@@ -202,7 +200,7 @@ with something Ali can run and see working.
 - ✅ "Accumulate Online" postings: apply inside Elevate itself (`elevate/apply.py`), same
   approval flow. Moved ahead of the other sites because of deadlines; 7 submitted on
   2026-10-26 with Ali approving each.
-  - APPLY only opens the package form. Tailored PDFs are uploaded to Ali's Elevate document
+  - APPLY only opens the package form. PDFs are uploaded to Ali's Elevate document
     library (`Ali_Alanizi_Resume_<id>`), then a custom package is built from them.
   - No Claude loop: the form is always the same few dropdowns.
   - After approval the form is rebuilt from scratch (the session may expire while Ali

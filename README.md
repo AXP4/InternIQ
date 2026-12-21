@@ -3,15 +3,14 @@
 **An AI agent that finds, screens, and applies to co-op jobs for me, and asks before it submits anything.**
 
 Every night InternIQ reads new Software Engineering postings on my university's job board,
-decides which ones fit my rules, writes a tailored resume and cover letter for each, fills
-out the employer's application site (Workday, iCIMS, Greenhouse, Oracle, ADP, and more),
-and sends me a Discord card. Nothing is submitted until I tap **Submit**.
+decides which ones fit my rules, puts together the documents each one asks for,
+fills out the employer's application site (Workday, iCIMS, Greenhouse, Oracle, ADP, and
+more), and sends me a Discord card. Nothing is submitted until I tap **Submit**.
 
 | | |
 |---|---|
 | Applications submitted | **39**, across 11 kinds of application sites plus email and the job board itself |
 | Screening agreement | I agreed with **13 of 13** of the screener's skip decisions |
-| My part in each application | read one card and tap once |
 
 ## How it works
 
@@ -20,7 +19,7 @@ flowchart LR
     A[Daily check<br/>10 PM, Task Scheduler] --> B[Crawler<br/>Elevate job board]
     B --> C[(SQLite)]
     C --> D[Screener<br/>Claude Haiku]
-    D -->|apply| E[Writer<br/>Claude Sonnet + PDF layout]
+    D -->|apply| E[Documents<br/>PDF layout + checks]
     E --> F[Applier<br/>Playwright + Claude tool loop]
     F --> G{Discord card}
     G -->|Submit| H[Submit + 'I intend to apply']
@@ -35,10 +34,8 @@ flowchart LR
 2. **Screen.** Claude Haiku reads each posting against my written rules (term dates,
    location, field, eligibility) and returns a structured decision. Learning mode sends every
    skip to Discord for review, and my answers become examples for the next run.
-3. **Write.** Claude Sonnet drafts a resume focus and cover letter from a facts file. The
-   agent may only claim what that file says. Automatic checks (length, margins, banned
-   claims, repeated projects) send the draft back for up to two fixes before it's rendered
-   to PDF with reportlab.
+3. **Prepare documents.** The PDFs the posting asks for are rendered with reportlab from
+   structured data and checked for length, margins, and file naming rules.
 4. **Apply.** A site driver opens the application in a real browser. Claude fills each page
    through a small set of tools (`fill_text`, `select_option`, `choose_radio`,
    `upload_file`, `ask_ali`, ...). Every tool reads the page back and reports what actually
@@ -90,8 +87,8 @@ straight to me.
 
 - **No submission without my tap.** The submit function checks the database for my approval
   itself, so a model mistake can't submit.
-- **No invented experience.** Resumes, letters, and form answers come only from a facts file
-  and an answer bank. Anything new is asked on Discord and saved.
+- **No invented experience.** Everything it fills in comes from a facts file and an answer
+  bank. Anything new is asked on Discord and saved.
 - **Legal and attestation answers** (work authorization, background checks, "I certify") are
   always shown on the card for me to confirm.
 - **CAPTCHAs and bot checks are never solved by the agent.** It pings me and waits.
@@ -103,7 +100,7 @@ straight to me.
 ## Stack
 
 Python 3.12 · Playwright · Anthropic API (Claude Haiku for screening, Claude Sonnet for
-writing and form filling, structured outputs and tool use) · discord.py · SQLite ·
+form filling, structured outputs and tool use) · discord.py · SQLite ·
 reportlab + pypdf · Windows Task Scheduler
 
 ## Project layout
@@ -112,7 +109,7 @@ reportlab + pypdf · Windows Task Scheduler
 interniq/
   elevate/      crawler, "I intend to apply", applying inside the job board
   screener.py   apply / skip decisions
-  writer/       resume + cover letter drafting, checks, PDF layout
+  writer/       application documents: PDF layout and checks
   applier/      filler (Claude tool loop), run loop, one driver per site, email applications
   outlook.py    emailed codes, verification links, sending approved email applications
   discord_bot.py  cards, buttons, questions, !status / !pause / !resume / !run
@@ -136,7 +133,7 @@ python -m interniq ping                              # posts "InternIQ is alive"
 powershell -File scripts\setup_tasks.ps1             # daily check at 10 PM + bot at logon
 ```
 
-Fonts for the resume and cover letter go in `data/base/fonts/`: Carlito and Roboto
+Fonts for the PDFs go in `data/base/fonts/`: Carlito and Roboto
 (Regular, Bold, Italic, BoldItalic).
 
 ## Commands
@@ -145,7 +142,7 @@ Fonts for the resume and cover letter go in `data/base/fonts/`: Carlito and Robo
 python -m interniq daily              # crawl + screen + one Discord summary (what the scheduler runs)
 python -m interniq crawl              # save new postings and check employer links
 python -m interniq screen             # apply / skip decisions, review cards in Discord
-python -m interniq write <id> [ids]   # build resume + cover letter into data/output/<id>/
+python -m interniq write <id> [ids]   # build the application documents into data/output/<id>/
 python -m interniq apply <id> [ids]   # fill the application, submit only after approval
 python -m interniq email <id> [ids]   # email applications: approve on Discord, sent from Outlook
 python -m interniq dryrun <id> <url>  # fill a decoy job on the same site, stop before submit

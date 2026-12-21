@@ -50,7 +50,9 @@ LABEL_JS = r"""
     let t = '';
     if (el.type === 'radio') {
       const group = el.closest('[role="radiogroup"], fieldset');
-      t = (group && (group.getAttribute('aria-label') || text(group.querySelector('legend')))) || '';
+      t = (group && (group.getAttribute('aria-label') || text(group.querySelector('legend')) ||
+        (group.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)
+          .map(i => text(document.getElementById(i))).join(' '))) || '';
     }
     if (!t && el.type !== 'radio') {
       // The widest ancestor that holds only this field: its <label>/<legend> is the question.
@@ -237,7 +239,14 @@ def choose_radio(page: Page, field_id: str, value: str) -> str:
     if not choice:
         return f"no choice matches {value!r}; choices are: {labels}"
     radio = group[labels.index(choice)]
-    radio.check(force=True)
+    try:
+        radio.check(force=True, timeout=3000)
+    except Exception:  # a styled radio hides the real input off screen: click its label
+        target = radio.evaluate_handle("""r => (r.id && document.querySelector(`label[for="${CSS.escape(r.id)}"]`))
+            || r.closest('label') || r.parentElement""").as_element()
+        target.scroll_into_view_if_needed()
+        target.click()
+        page.wait_for_timeout(500)
     return "ok" if radio.is_checked() else f"clicked {choice!r} but it isn't selected"
 
 

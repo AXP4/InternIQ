@@ -185,9 +185,9 @@ def postings_with_status(conn, status: str) -> list[sqlite3.Row]:
 
 
 def expire_past_due(conn) -> list[int]:
-    """Set aside postings whose deadline passed before Ali applied. Returns their ids.
+    """Mark postings expired when the deadline passed before Ali applied. Returns their ids.
 
-    The rows stay (status 'expired') so the crawler doesn't save them again as new.
+    Nothing is deleted, and postings with an application are never touched.
     """
     queued = set(json.loads(get_setting(conn, "apply_queue", "") or "[]"))
     rows = conn.execute(

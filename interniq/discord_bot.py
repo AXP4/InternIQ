@@ -183,14 +183,16 @@ def with_note(content: str, note: str, limit: int = 2000) -> str:
 
 
 def answer_label(choice: str) -> str:
-    return {"apply": "✅ **You: apply**", "skip": "❌ **You: skip**", "closed": "🚫 **You: closed**"}[choice]
+    return {"apply": "✅ **You: apply**", "skip": "❌ **You: skip**", "closed": "🚫 **You: closed**",
+            "expired": "⌛ **Expired:** the deadline passed"}[choice]
 
 
 async def mark_cards(answers: dict[int, str]) -> int:
-    """Show answers given outside Discord on their open cards and remove the buttons.
-
-    Returns how many cards were updated.
+    """Show answers given outside Discord (or "expired") on their open cards and remove the
+    buttons. The cards themselves always stay. Returns how many were updated.
     """
+    if not answers:
+        return 0
     token = config.require("DISCORD_BOT_TOKEN")
     target = config.channel_id("DISCORD_QUESTIONS_CHANNEL_ID")
     client = discord.Client(intents=discord.Intents.none())
@@ -206,38 +208,13 @@ async def mark_cards(answers: dict[int, str]) -> int:
                 if message.author == client.user and message.components and match:
                     choice = answers.get(int(match.group(1)))
                     if choice:
-                        await message.edit(content=f"{message.content}\n{answer_label(choice)}", view=None)
+                        await message.edit(content=with_note(message.content, answer_label(choice)), view=None)
                         updated += 1
         finally:
             await client.close()
 
     await client.start(token)
     return updated
-
-
-async def remove_cards(posting_ids: list[int]) -> int:
-    """Delete the unanswered #questions cards of these postings. Returns how many."""
-    wanted = set(posting_ids)
-    if not wanted:
-        return 0
-    client = discord.Client(intents=discord.Intents.none())
-    removed = 0
-
-    @client.event
-    async def on_ready():
-        nonlocal removed
-        try:
-            channel = await client.fetch_channel(config.channel_id("DISCORD_QUESTIONS_CHANNEL_ID"))
-            async for message in channel.history(limit=500):
-                match = re.search(r"`(\d+)`", message.content)
-                if message.author == client.user and message.components and match and int(match.group(1)) in wanted:
-                    await message.delete()
-                    removed += 1
-        finally:
-            await client.close()
-
-    await client.start(config.require("DISCORD_BOT_TOKEN"))
-    return removed
 
 
 SUGGESTIONS = {"apply": "✅ Apply", "skip": "❌ Skip", "ask": "❔ Not sure, your call",

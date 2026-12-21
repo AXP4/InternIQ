@@ -71,7 +71,8 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
   updates the posting's status, and becomes an example next time. `!learning off` stops
   skip cards (asks and dead links still come).
 - Postings past their deadline that Ali never applied to become `expired` before each
-  screening, and their open cards are deleted. The rows stay so they aren't crawled again.
+  screening; their cards stay, labelled expired, without buttons. Postings with an
+  application are never expired.
 - `python -m interniq screen` screens every `new` posting; `python -m interniq decide`
   saves answers in bulk and updates the cards.
 

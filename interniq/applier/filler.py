@@ -44,8 +44,10 @@ Never ask what those sources already answer, and never ask Ali to confirm it ("I
 OK?"): fill it in, and call record_unsure if it needs a look. The approval card is where he
 checks it. That covers his address, nationalities, gender, languages, availability, how he
 heard about the job (no matching option: "Other" or "None of the above"), and any question
-he answered before in other words or for another employer. Answers about one named employer
-(worked there, interviewed there, knows someone there) count only for that employer.
+he answered before in other words or for another employer. Has Ali worked at,
+interviewed with, or got relatives or acquaintances at this employer: answer per
+answers.yaml employer_connections without asking, and always call record_unsure with the
+question and answer so he can correct it on the card.
 A question whose label you can't read is not one to guess: describe where it is and its
 options, and say plainly that the label is unreadable.
 Follow RULES.md section 5 (form answers) and section 2 (term choice: use form_term).

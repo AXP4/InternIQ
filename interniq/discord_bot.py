@@ -415,11 +415,23 @@ class FixModal(discord.ui.Modal, title="What should change?"):
         conn = db.connect()
         db.add_fix_request(conn, self.posting_id, text)
         if db.get_setting(conn, f"live_form:{self.posting_id}", ""):
-            # A run has this form open behind the card: the change goes to the form, not the
-            # resume or letter. The run applies it and posts a new card.
+            # A run is waiting behind the card with the form (or the email) open: the change goes
+            # there, not to the resume or letter. The run applies it and posts a new card.
             await interaction.response.edit_message(
-                content=with_note(interaction.message.content, f"✏️ **Change requested on the form:** {text}\n"
-                                  "Applying it to the open page; a new card follows."),
+                content=with_note(interaction.message.content, f"✏️ **Change requested:** {text}\n"
+                                  "Applying it now; a new card follows."),
+                view=None,
+            )
+            return
+        if db.get_application(conn, self.posting_id)["site"] == "email":
+            # No run is waiting: queue it, and the worker rewrites the email and posts its card.
+            from interniq.applier import worker
+
+            worker.enqueue(self.posting_id)
+            worker.spawn()
+            await interaction.response.edit_message(
+                content=with_note(interaction.message.content, f"✏️ **Change requested:** {text}\n"
+                                  "It's in the queue; a new card follows."),
                 view=None,
             )
             return

@@ -55,7 +55,8 @@ def signature() -> str:
     return "\n".join([contact["professional_name"], phone, contact["email"]])
 
 
-def compose(posting: dict, summary: dict, attachments: list[str]) -> dict:
+def compose(posting: dict, summary: dict, attachments: list[str], previous: dict | None = None,
+            feedback: str | None = None) -> dict:
     client = usage.client()
     letter = "\n\n".join(summary["package"].get("paragraphs", []))
     keys = ("org", "title", "location", "email", "additional_info", "description")
@@ -65,6 +66,10 @@ def compose(posting: dict, summary: dict, attachments: list[str]) -> dict:
               f"<attachments>{json.dumps(attachments)}</attachments>\n"
               "Mention only the documents actually attached (or, if you return single_pdf_name, "
               "say they are combined in one PDF).")
+    if previous and feedback:
+        prompt += (f"\n\n<previous_email>{json.dumps(previous)}</previous_email>\n<ali_feedback>{feedback}</ali_feedback>\n"
+                   "Ali read the previous email and asked for this change. Change what he asked for and keep "
+                   "everything else word for word.")
     posting_text = f"{posting['additional_info'] or ''} {posting['description'] or ''}"
     for _ in range(3):
         response = client.messages.create(model=config.WRITE_MODEL, max_tokens=1500, system=INSTRUCTIONS,
@@ -99,6 +104,42 @@ def card(posting: dict, draft: dict, files: list) -> discord_bot.Card:
     return discord_bot.Card(text[:1990], "approve", posting["id"], files)
 
 
+def last_fix(app) -> str | None:
+    """Ali's newest Fix request, while it still has to be applied."""
+    if not app or app["state"] != "fixing":
+        return None
+    return (json.loads(app["fix_requests"] or "[]") or [None])[-1]
+
+
+def post_card(conn, posting: dict, feedback: str | None = None) -> None:
+    """Draft the email (or revise the last one with Ali's Fix request) and post its card."""
+    posting_id = posting["id"]
+    if feedback and re.search(r"\b(letter|resume)\b", feedback, re.I):
+        package.write(posting_id, feedback)  # the change is about a PDF; the email follows it
+    summary = package.load_summary(posting_id)
+    if not summary:
+        raise SystemExit(f"No package for {posting_id}. Run `python -m interniq write {posting_id}` first.")
+    app = db.get_application(conn, posting_id)
+    previous = json.loads(app["notes"] or "{}").get("email") if app else None
+    docs = run.documents(posting_id)
+    materials = " ".join(json.loads(posting["materials"] or "[]")).lower()
+    files = [docs[k] for k in ("cover_letter", "resume", "transcript")
+             if k in docs and (k == "resume" or k.split("_")[0] in materials)]
+    draft = compose(posting, summary, [p.name for p in files], previous, feedback)
+    folder = package.OUTPUT_DIR / str(posting_id)
+    if draft.get("single_pdf_name"):  # the posting wants everything in one named PDF
+        merged = folder / f"{draft['single_pdf_name'].strip()}.pdf"
+        elevate_apply.merge(files, merged)
+        files = [merged]
+    (folder / "email.txt").write_text(f"To: {posting['email']}\nSubject: {draft['subject']}\n\n{draft['body']}\n",
+                                      encoding="utf-8")
+    db.propose_application(conn, posting_id, [p.name for p in files], "email")
+    db.set_application_notes(conn, posting_id, {"email": draft, "to": posting["email"],
+                                                "paths": [str(p) for p in files]})
+    discord_bot.call(discord_bot.send_many("DISCORD_APPROVALS_CHANNEL_ID", [card(posting, draft, files)]))
+    print(f"{posting_id}: email card posted ({draft['subject']})")
+
+
 def run_email(posting_ids: list[int]) -> None:
     conn = db.connect()
     waiting = {}
@@ -108,28 +149,17 @@ def run_email(posting_ids: list[int]) -> None:
         if app and app["state"] == "approved" and app["site"] == "email":  # tapped on an earlier card
             waiting[posting_id] = posting
             continue
-        summary = package.load_summary(posting_id)
-        if not summary:
-            raise SystemExit(f"No package for {posting_id}. Run `python -m interniq write {posting_id}` first.")
-        docs = run.documents(posting_id)
-        materials = " ".join(json.loads(posting["materials"] or "[]")).lower()
-        files = [docs[k] for k in ("cover_letter", "resume", "transcript")
-                 if k in docs and (k == "resume" or k.split("_")[0] in materials)]
-        draft = compose(posting, summary, [p.name for p in files])
-        folder = package.OUTPUT_DIR / str(posting_id)
-        if draft.get("single_pdf_name"):  # the posting wants everything in one named PDF
-            merged = folder / f"{draft['single_pdf_name'].strip()}.pdf"
-            elevate_apply.merge(files, merged)
-            files = [merged]
-        (folder / "email.txt").write_text(f"To: {posting['email']}\nSubject: {draft['subject']}\n\n{draft['body']}\n",
-                                          encoding="utf-8")
-        db.propose_application(conn, posting_id, [p.name for p in files], "email")
-        db.set_application_notes(conn, posting_id, {"email": draft, "to": posting["email"],
-                                                    "paths": [str(p) for p in files]})
-        discord_bot.call(discord_bot.send_many("DISCORD_APPROVALS_CHANNEL_ID", [card(posting, draft, files)]))
-        print(f"{posting_id}: email card posted ({draft['subject']})")
+        post_card(conn, posting, last_fix(app))
         waiting[posting_id] = posting
-    send_approved(conn, waiting)
+    # While this run waits, a Fix tap is a change to the email: the bot sees `live_form` and
+    # leaves the rewriting to this run.
+    try:
+        for posting_id in waiting:
+            db.set_setting(conn, f"live_form:{posting_id}", "1")
+        send_approved(conn, dict(waiting))
+    finally:
+        for posting_id in waiting:
+            db.set_setting(conn, f"live_form:{posting_id}", "")
 
 
 def send_approved(conn, waiting: dict) -> None:
@@ -140,7 +170,11 @@ def send_approved(conn, waiting: dict) -> None:
         while waiting and time.time() < deadline:
             for posting_id, posting in list(waiting.items()):
                 app = db.get_application(conn, posting_id)
-                if app["state"] in ("skipped", "fixing", "submitted"):
+                if app["state"] == "fixing":
+                    print(f"{posting_id}: Ali asked for a change to the email")
+                    post_card(conn, posting, last_fix(app))
+                    continue
+                if app["state"] in ("skipped", "submitted"):
                     print(f"{posting_id}: {app['state']}; not sending")
                     del waiting[posting_id]
                     continue

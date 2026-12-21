@@ -71,7 +71,8 @@ def daily() -> None:
         raise SystemExit(1)
     finally:
         db.set_setting(conn, "daily_running", "")  # the Elevate session is closed
-    results = screener.screen_new() if counts["new"] else []
+    asyncio.run(discord_bot.remove_cards(db.expire_past_due(conn)))
+    results = screener.screen_new()  # also picks up postings an earlier, failed run left unscreened
     if results:  # one card per new posting: Ali's Apply tap starts the application
         asyncio.run(discord_bot.send_many("DISCORD_QUESTIONS_CHANNEL_ID",
                                           [discord_bot.review_card(r["posting"], r) for r in results]))
@@ -151,6 +152,10 @@ def screen() -> None:
 
     from interniq import db
 
+    expired = db.expire_past_due(db.connect())
+    if expired:
+        print(f"{len(expired)} past their deadline, set aside; "
+              f"{asyncio.run(discord_bot.remove_cards(expired))} cards removed")
     print("Screening new postings...")
     results = screener.screen_new()
     counts = {}

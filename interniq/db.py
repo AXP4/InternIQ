@@ -176,6 +176,21 @@ def postings_with_status(conn, status: str) -> list[sqlite3.Row]:
     return conn.execute("SELECT * FROM postings WHERE status = ? ORDER BY deadline", (status,)).fetchall()
 
 
+def expire_past_due(conn) -> list[int]:
+    """Set aside postings whose deadline passed before Ali applied. Returns their ids.
+
+    The rows stay (status 'expired') so the crawler doesn't save them again as new.
+    """
+    queued = set(json.loads(get_setting(conn, "apply_queue", "") or "[]"))
+    rows = conn.execute(
+        """SELECT id FROM postings WHERE status IN ('new', 'apply', 'ask') AND deadline < ?
+           AND id NOT IN (SELECT posting_id FROM applications)""", (now(),)).fetchall()
+    ids = [row["id"] for row in rows if row["id"] not in queued]
+    with conn:
+        conn.executemany("UPDATE postings SET status = 'expired' WHERE id = ?", [(i,) for i in ids])
+    return ids
+
+
 def save_decision(conn, posting_id: int, decision: dict) -> None:
     """Store the screener's decision. Keeps any answer Ali already gave."""
     with conn:

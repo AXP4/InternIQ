@@ -215,6 +215,31 @@ async def mark_cards(answers: dict[int, str]) -> int:
     return updated
 
 
+async def remove_cards(posting_ids: list[int]) -> int:
+    """Delete the unanswered #questions cards of these postings. Returns how many."""
+    wanted = set(posting_ids)
+    if not wanted:
+        return 0
+    client = discord.Client(intents=discord.Intents.none())
+    removed = 0
+
+    @client.event
+    async def on_ready():
+        nonlocal removed
+        try:
+            channel = await client.fetch_channel(config.channel_id("DISCORD_QUESTIONS_CHANNEL_ID"))
+            async for message in channel.history(limit=500):
+                match = re.search(r"`(\d+)`", message.content)
+                if message.author == client.user and message.components and match and int(match.group(1)) in wanted:
+                    await message.delete()
+                    removed += 1
+        finally:
+            await client.close()
+
+    await client.start(config.require("DISCORD_BOT_TOKEN"))
+    return removed
+
+
 HEADLINES = {"apply": "Apply to this one?", "skip": "Skip this one?", "ask": "Apply to this one?",
              "closed": "Link looks dead. Skip?"}
 

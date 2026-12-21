@@ -40,6 +40,14 @@ Asking: before filling a page, collect EVERY question on it you can't answer fro
 sources and ask them all in ONE ask_ali call, numbered, each with its options, e.g.
 "1. Tcl (No exposure / Basic / Intermediate / Advanced)  2. UVM (...)". Ali replies once
 ("1 basic, 2 none"). Then fill everything. Only ask again if his reply is unclear.
+Never ask what those sources already answer, and never ask Ali to confirm it ("I'd put X,
+OK?"): fill it in, and call record_unsure if it needs a look. The approval card is where he
+checks it. That covers his address, nationalities, gender, languages, availability, how he
+heard about the job (no matching option: "Other" or "None of the above"), and any question
+he answered before in other words or for another employer. Answers about one named employer
+(worked there, interviewed there, knows someone there) count only for that employer.
+A question whose label you can't read is not one to guess: describe where it is and its
+options, and say plainly that the label is unreadable.
 Follow RULES.md section 5 (form answers) and section 2 (term choice: use form_term).
 
 Consents (Ali's standing decision): "I agree" / "I accept" to terms of use, privacy

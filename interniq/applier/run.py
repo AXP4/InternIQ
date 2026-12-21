@@ -346,7 +346,7 @@ def run_one(context, page, posting_id: int, job_url: str | None, dry: bool) -> N
             return
         confirmed = submit_or_hand_off(driver, page, posting, folder)
     confirm_shot = shot.with_name("submitted.png")
-    page.screenshot(path=str(confirm_shot), full_page=True)
+    safe_shot(page, confirm_shot)
     if confirmed:
         db.mark_submitted(conn, posting_id)
         message = f"📨 **Submitted** {label} (`{posting_id}`).\n" + after_submit(context, conn, posting_id)
@@ -354,7 +354,7 @@ def run_one(context, page, posting_id: int, job_url: str | None, dry: bool) -> N
         message = (f"⚠️ Clicked Submit on {label} (`{posting_id}`) but didn't see a confirmation. "
                    "Check the screenshot and your email.")
     discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID",
-                                           [discord_bot.Card(message, files=[confirm_shot])]))
+                                           [discord_bot.Card(message, files=[confirm_shot] if confirm_shot.exists() else [])]))
     page.wait_for_timeout(5000)
 
 
@@ -400,6 +400,16 @@ def wait_for_decision(page, conn, posting_id: int, label: str, notes: dict, on_f
             return None
     finally:
         db.set_setting(conn, live, "")
+
+
+def safe_shot(page, path) -> None:
+    """Screenshot after a submit. The application is already sent, so a slow page must not
+    stop the run before the confirmation check."""
+    path.unlink(missing_ok=True)  # never show an earlier run's screenshot as this one's
+    try:
+        page.screenshot(path=str(path), full_page=True)
+    except Exception as e:
+        print(f"  no screenshot after Submit ({type(e).__name__}); checking the confirmation anyway")
 
 
 def run_elevate(context, page, posting_id: int) -> None:
@@ -466,7 +476,7 @@ def run_elevate(context, page, posting_id: int) -> None:
         raise wd.Blocked(f"The package changed since you approved it ({again} vs {chosen}); nothing was sent.")
     elevate_apply.submit(tab, posting_id)
     confirm_shot = folder / "submitted.png"
-    tab.screenshot(path=str(confirm_shot), full_page=True)
+    safe_shot(tab, confirm_shot)
     tab.close()
     if posting_id in elevate_apply.submitted_jobs(page):
         db.mark_submitted(conn, posting_id)
@@ -476,7 +486,7 @@ def run_elevate(context, page, posting_id: int) -> None:
         message = (f"⚠️ Pressed Submit Application on {label} (`{posting_id}`) but it isn't listed under "
                    "Application Submitted. Check the screenshot and Elevate.")
     discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID",
-                                           [discord_bot.Card(message, files=[confirm_shot])]))
+                                           [discord_bot.Card(message, files=[confirm_shot] if confirm_shot.exists() else [])]))
 
 
 def run(posting_ids: list[int], job_url: str | None = None, dry: bool = False) -> None:

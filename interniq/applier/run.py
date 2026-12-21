@@ -109,7 +109,8 @@ def check_names(filler: Filler) -> None:
              for step in filler.step_answers for f in step["fields"]
              if f["kind"] != "file" and "alanizi" in (f.get("value") or "").lower()
              and "linkedin" not in (f.get("value") or "").lower()
-             and "preferred" not in (f.get("label") or "").lower()]
+             and "preferred" not in (f.get("label") or "").lower()
+             and len(f.get("value") or "") <= 100]  # a pasted cover letter is signed Ali Alanizi
     if wrong:
         raise wd.Blocked("A form field has 'Alanizi' instead of the legal name "
                          "(nothing past this step was saved): " + "; ".join(wrong)[:600])

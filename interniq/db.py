@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS decisions (
     flags           TEXT,           -- JSON list, e.g. ["borderline"]
     form_term       TEXT,           -- term to pick if a form forces a choice
     model           TEXT,
-    length          TEXT,           -- for the Discord card, e.g. "4 months"
+    place           TEXT,           -- for the Discord card, e.g. "Calgary, AB (hybrid)"
+    length          TEXT,           -- e.g. "4 months"
     period          TEXT,           -- e.g. "May 2027 to August 2027"
     summary         TEXT,           -- a few plain sentences about the job
     ali_decision    TEXT,           -- apply or skip, from the Discord card
@@ -101,7 +102,7 @@ def connect() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     have = {row["name"] for row in conn.execute("PRAGMA table_info(decisions)")}
-    for column in ("length", "period", "summary"):  # databases made before these columns existed
+    for column in ("place", "length", "period", "summary"):  # databases made before these columns existed
         if column not in have:
             conn.execute(f"ALTER TABLE decisions ADD COLUMN {column} TEXT")
     return conn
@@ -190,8 +191,9 @@ def expire_past_due(conn) -> list[int]:
     """
     queued = set(json.loads(get_setting(conn, "apply_queue", "") or "[]"))
     rows = conn.execute(
-        """SELECT id FROM postings WHERE status IN ('new', 'apply', 'ask') AND deadline < ?
-           AND id NOT IN (SELECT posting_id FROM applications)""", (now(),)).fetchall()
+        """SELECT id FROM postings WHERE deadline < ? AND id NOT IN (SELECT posting_id FROM applications)
+           AND (status IN ('new', 'apply', 'ask') OR (status = 'skip' AND id IN
+                (SELECT posting_id FROM decisions WHERE ali_decision IS NULL)))""", (now(),)).fetchall()
     ids = [row["id"] for row in rows if row["id"] not in queued]
     with conn:
         conn.executemany("UPDATE postings SET status = 'expired' WHERE id = ?", [(i,) for i in ids])
@@ -203,14 +205,15 @@ def save_decision(conn, posting_id: int, decision: dict) -> None:
     with conn:
         conn.execute(
             """INSERT INTO decisions (posting_id, agent_decision, reason, flags, form_term, model,
-                                      length, period, summary, screened_at)
-               VALUES (:id, :decision, :reason, :flags, :form_term, :model, :length, :period, :summary, :now)
+                                      place, length, period, summary, screened_at)
+               VALUES (:id, :decision, :reason, :flags, :form_term, :model,
+                       :place, :length, :period, :summary, :now)
                ON CONFLICT(posting_id) DO UPDATE SET agent_decision = :decision, reason = :reason,
-                   flags = :flags, form_term = :form_term, model = :model, length = :length,
+                   flags = :flags, form_term = :form_term, model = :model, place = :place, length = :length,
                    period = :period, summary = :summary, screened_at = :now""",
             {"id": posting_id, "now": now(), "decision": decision["decision"], "reason": decision.get("reason"),
              "flags": json.dumps(decision.get("flags", [])), "form_term": decision.get("form_term"),
-             "model": decision.get("model"), "length": decision.get("length"),
+             "model": decision.get("model"), "place": decision.get("place"), "length": decision.get("length"),
              "period": decision.get("period"), "summary": decision.get("summary")},
         )
         conn.execute("UPDATE postings SET status = ? WHERE id = ?", (decision["decision"], posting_id))

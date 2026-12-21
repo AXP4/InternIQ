@@ -39,8 +39,10 @@ offered. If the posting offers one fixed term, that is the answer. Use the posti
 dates, not Elevate's term column, which always says May 2027 to August 2028. Write it like
 "12 months, January 2027 to December 2027".
 
-length, period, and summary go on Ali's Discord card. Take them from the posting's own text;
-Elevate's duration field is the fallback for the length."""
+place, length, period, and summary go on Ali's Discord card. Take them from the posting's own text;
+Elevate's duration field is the fallback for the length. When the text gives no dates, work
+the period out from term_start and the length (Winter starts in January, Spring/Summer in
+May, Fall in September) and add "(estimated)"."""
 
 # "legal" marks anything Ali must confirm himself on the approval card (RULES.md section 5:
 # export control, Controlled Goods, citizenship, background checks, attestations).
@@ -68,9 +70,13 @@ class Screening(BaseModel):
     reason: str = Field(description="One or two plain sentences Ali can read on his phone.")
     flags: list[Flag] = Field(description="Empty list if none apply.")
     form_term: str = Field(description='e.g. "12 months, January 2027 to December 2027".')
-    length: str = Field(description='Every work term length offered, e.g. "4 months" or "8, 12 or 16 months".')
-    period: str = Field(description='Start and end month, e.g. "May 2027 to August 2027". With several lengths, '
-                                    'the start and the range of ends. Say "not stated" rather than guess the start.')
+    place: str = Field(description='City and province or country, then how the work is done: "Calgary, AB (hybrid)", '
+                                   '"Toronto, ON (on site)", "Remote, Canada". If the posting does not say hybrid, '
+                                   'remote or on site, give the city only.')
+    length: str = Field(description='Every work term length offered, e.g. "4 months" or "8, 12 or 16 months". Only that, no explanation.')
+    period: str = Field(description='Start and end month, e.g. "May 2027 to August 2027" or "May 2027 to '
+                                    'August 2027 (estimated)". With several lengths, the start and the range of '
+                                    'ends. Only that, no explanation.')
     summary: str = Field(description="What the job is, in 3 to 5 short plain sentences: the team or product, what "
                                      "the student does day to day, and the main tools. No company marketing.")
 

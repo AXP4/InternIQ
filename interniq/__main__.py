@@ -75,7 +75,8 @@ def daily() -> None:
     results = screener.screen_new()  # also picks up postings an earlier, failed run left unscreened
     if results:  # one card per new posting: Ali's Apply tap starts the application
         asyncio.run(discord_bot.send_many("DISCORD_QUESTIONS_CHANNEL_ID",
-                                          [discord_bot.review_card(r["posting"], r) for r in results]))
+                                          [discord_bot.review_card(r["posting"], r) for r in results
+                                           if r["decision"] != "applied"]))
     if not results:
         message = f"📋 Daily check, {today}: **0 new postings today** ({counts['listed']} ENSF postings listed)."
     else:

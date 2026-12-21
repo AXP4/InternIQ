@@ -245,7 +245,7 @@ SUGGESTIONS = {"apply": "✅ Apply", "skip": "❌ Skip", "ask": "❔ Not sure, y
 
 
 def posting_lines(posting: dict, decision: dict) -> list[str]:
-    """The layout every card opens with: length, period, role, suggestion, description."""
+    """The layout every card opens with: company, location, length, period, role, suggestion, description."""
     summary = decision.get("summary")
     if not summary:  # screened without the model (dead link) or before summaries existed
         text = " ".join((posting.get("description") or "not available").split())
@@ -253,9 +253,11 @@ def posting_lines(posting: dict, decision: dict) -> list[str]:
     period = decision.get("period") or posting.get("term_start") or "not stated"
     reason = decision.get("reason")
     return [
+        f"**Company:** {posting['org']}",
+        f"**Location:** {decision.get('place') or posting.get('location') or 'not stated'}",
         f"**Length:** {decision.get('length') or posting.get('duration') or 'not stated'}",
         f"**Period:** {period}",
-        f"**Role:** {clean_title(posting['title'])}, {posting['org']}",
+        f"**Role:** {clean_title(posting['title'])}",
         f"**Suggestion:** {SUGGESTIONS.get(decision.get('decision'), 'none')}" + (f". {reason}" if reason else ""),
         f"**Description:** {summary[:700]}",
     ]
@@ -265,7 +267,7 @@ def review_card(posting: dict, decision: dict) -> Card:
     """A #questions card with Apply / Skip buttons for one screened posting."""
     due = datetime.fromisoformat(posting["deadline"]) if posting.get("deadline") else None
     flags = json.loads(decision["flags"]) if isinstance(decision.get("flags"), str) else decision.get("flags") or []
-    footer = [posting.get("location"), f"due {due:%b} {due.day}" if due else "no deadline",
+    footer = [f"due {due:%b} {due.day}" if due else "no deadline",
               posting.get("procedure"), f"`{posting['id']}`"]
     tail = [f"-# {' · '.join(x for x in footer if x)}"]
     if flags:
@@ -282,7 +284,7 @@ def learning_mode(conn) -> bool:
 
 
 def needs_review(decision: str, learning: bool) -> bool:
-    return decision in ("ask", "closed") or (decision == "skip" and learning)
+    return decision in ("apply", "ask", "closed") or (decision == "skip" and learning)
 
 
 # ---------- approval cards ----------
@@ -305,7 +307,7 @@ def approval_card(posting_id: int) -> Card:
     head = [
         f"**Ready to submit?**  `{posting_id}`",
         *posting_lines(posting, seen),
-        " · ".join(x for x in [posting.get("location"), f"deadline {due:%b} {due.day}" if due else None,
+        " · ".join(x for x in [f"deadline {due:%b} {due.day}" if due else None,
                                posting.get("procedure"), posting.get("site")] if x),
     ]
     if decision and decision["form_term"]:
@@ -322,7 +324,7 @@ def approval_card(posting_id: int) -> Card:
     if run_notes.get("page_title"):
         # The title read from the application page itself, which the run checked against the posting.
         role = next(i for i, line in enumerate(head) if line.startswith("**Role:**"))
-        head[role] = f"**Role:** {run_notes['page_title']}, {posting['org']}"
+        head[role] = f"**Role:** {run_notes['page_title']}"
     if run_notes.get("files_missing"):
         head.append(f"🚫 **Missing on the Review page:** {', '.join(run_notes['files_missing'])}. Don't submit "
                     "until this is fixed.")

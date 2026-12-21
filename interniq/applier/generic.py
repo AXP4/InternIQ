@@ -502,7 +502,9 @@ def open_application(page: Page, job_url: str) -> None:
 
 def captcha_box(page: Page):
     for frame in page.frames:
-        if "recaptcha/api2/anchor" in frame.url or ("hcaptcha" in frame.url and "checkbox" in frame.url):
+        if "size=invisible" in frame.url:
+            continue  # only a badge in the corner: there's no box to tick
+        if re.search(r"recaptcha/(api2|enterprise)/anchor", frame.url) or ("hcaptcha" in frame.url and "checkbox" in frame.url):
             try:
                 if frame.frame_element().is_visible():
                     return frame
@@ -937,6 +939,8 @@ def submit(page: Page, posting_id: int) -> bool:
     dismiss_cookies(page)
     wait_for_tick(page)
     button = submit_button(page)
+    if button is None:  # Ali pressed it himself while we waited
+        return submitted(page)
     button.scroll_into_view_if_needed()
     button.click()
     page.wait_for_timeout(8000)

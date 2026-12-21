@@ -23,7 +23,7 @@ from interniq.elevate.apply import merge
 
 SITE = "generic"
 SHOWS_FILES_ON_REVIEW = True
-APPLY_TEXT = re.compile(r"^\s*(apply|apply now|apply online|apply for (this )?(job|position|role)|"
+APPLY_TEXT = re.compile(r"^\s*(apply|apply now|apply online|apply (for|to) (this )?(job|position|role)|"
                         r"start (your )?application|i'?m interested|complete your application|"
                         r"(continue|resume) (your |my )?application)\s*$", re.I)
 NEXT_TEXT = re.compile(r"^\s*(next|next page|continue|save (and|&) continue|save (and|&) next|proceed|next step|"

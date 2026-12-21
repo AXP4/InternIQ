@@ -139,7 +139,11 @@ def submitted_jobs(page: Page) -> set[int]:
     page.goto(base_url(page) + APPLICATIONS_URL)
     page.wait_for_load_state()
     browser.pause()
-    page.locator(f"tr:has-text('{SUBMITTED}') a:has-text('View')").first.click()
+    page.wait_for_selector("tr:has-text('Total Submitted')")  # the page really loaded
+    view = page.locator(f"tr:has-text('{SUBMITTED}') a:has-text('View')")
+    if not view.count():
+        return set()  # the row only exists once something was submitted inside Elevate this term
+    view.first.click()
     page.wait_for_timeout(5000)
     rows = page.evaluate("() => [...document.querySelectorAll('table tr')].map(r => r.innerText)")
     return {int(m.group(1)) for r in rows if (m := re.search(r"\b(1\d{5})\b", r))}

@@ -548,7 +548,11 @@ COOKIE_TEXT = re.compile(r"^\s*(reject (all|optional)( cookies)?|necessary (cook
 def dismiss_cookies(page: Page) -> None:
     """Cookie banners cover buttons; the choice that shares the least is picked."""
     for b in page.locator("button:visible, a[role='button']:visible").all():
-        if COOKIE_TEXT.match(button_text(b)):
+        text = button_text(b)
+        # A bare "Reject" only counts inside something that talks about cookies.
+        if COOKIE_TEXT.match(text) or (re.fullmatch(r"(reject|decline)", text, re.I) and b.evaluate(
+                "e => { for (let i = 0, x = e; i < 6 && x; i++, x = x.parentElement)"
+                " if (/cookie/i.test(x.innerText) && x.innerText.length < 1500) return true; return false; }")):
             b.click()
             page.wait_for_timeout(1000)
             return
@@ -873,6 +877,7 @@ def is_review(page: Page) -> bool:
 def next_page(page: Page) -> str:
     if is_review(page):
         raise Blocked("Refusing to press anything on the final page; only an approved submit may")
+    dismiss_cookies(page)  # a banner can come back on a later page and cover the button
     heading = step_name(page)
     button = next_button(page)
     if button is None:
@@ -929,6 +934,7 @@ def submit(page: Page, posting_id: int) -> bool:
         raise PermissionError(f"Application {posting_id} is not approved; refusing to submit")
     if submit_button(page) is None:
         raise Blocked("The Submit button is gone (session may have timed out)")
+    dismiss_cookies(page)
     wait_for_tick(page)
     button = submit_button(page)
     button.scroll_into_view_if_needed()

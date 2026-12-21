@@ -61,7 +61,8 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
 ### 3. Screener (`interniq/screener.py`)
 - Sends the posting plus `RULES.md` and `config/profile_facts.md` (cached system prompt)
   and Ali's latest Discord answers (`decisions` table, as examples) to Claude Haiku 5.5.
-- Returns structured JSON: `{decision: apply|skip|ask, reason, flags: [...], form_term}`.
+- Returns structured JSON: `{decision: apply|skip|ask, reason, flags: [...], form_term,
+  length, period, summary}` (the last three are for the Discord card).
   Leans toward apply: a wrong apply costs little, a wrong skip can lose a job.
 - Handled without a model call: postings Ali already applied to on Elevate (`applied`)
   and postings with a dead link (`closed`). A `verify` link adds the `verify_link` flag.
@@ -69,6 +70,8 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
   card in `#questions` with Apply / Skip buttons. Ali's answer is saved to `decisions`,
   updates the posting's status, and becomes an example next time. `!learning off` stops
   skip cards (asks and dead links still come).
+- Postings past their deadline that Ali never applied to become `expired` before each
+  screening, and their open cards are deleted. The rows stay so they aren't crawled again.
 - `python -m interniq screen` screens every `new` posting; `python -m interniq decide`
   saves answers in bulk and updates the cards.
 
@@ -156,6 +159,8 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
 
 ### 6. Discord bot (`interniq/discord_bot.py`)
 - Private server, one channel per purpose: `#approvals`, `#questions`, `#log`.
+- **Every posting card** opens the same way: length, period, role, the screener's
+  suggestion, then a short description.
 - **Approval card:** company, role, location, term, deadline, files attached,
   screenshot of the final page, any legal answers to confirm, and anything the agent
   was unsure about. Buttons: ✅ Submit, ✏️ Fix (Ali types what to change), ❌ Skip.

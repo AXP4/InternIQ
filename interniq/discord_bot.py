@@ -240,27 +240,41 @@ async def remove_cards(posting_ids: list[int]) -> int:
     return removed
 
 
-HEADLINES = {"apply": "Apply to this one?", "skip": "Skip this one?", "ask": "Apply to this one?",
-             "closed": "Link looks dead. Skip?"}
+SUGGESTIONS = {"apply": "✅ Apply", "skip": "❌ Skip", "ask": "❔ Not sure, your call",
+               "closed": "🚫 Skip, the link looks dead", "applied": "Already applied"}
+
+
+def posting_lines(posting: dict, decision: dict) -> list[str]:
+    """The layout every card opens with: length, period, role, suggestion, description."""
+    summary = decision.get("summary")
+    if not summary:  # screened without the model (dead link) or before summaries existed
+        text = " ".join((posting.get("description") or "not available").split())
+        summary = text if len(text) <= 300 else text[:300].rsplit(" ", 1)[0] + "…"
+    period = decision.get("period") or posting.get("term_start") or "not stated"
+    reason = decision.get("reason")
+    return [
+        f"**Length:** {decision.get('length') or posting.get('duration') or 'not stated'}",
+        f"**Period:** {period}",
+        f"**Role:** {clean_title(posting['title'])}, {posting['org']}",
+        f"**Suggestion:** {SUGGESTIONS.get(decision.get('decision'), 'none')}" + (f". {reason}" if reason else ""),
+        f"**Description:** {summary[:700]}",
+    ]
 
 
 def review_card(posting: dict, decision: dict) -> Card:
     """A #questions card with Apply / Skip buttons for one screened posting."""
-    title = clean_title(posting["title"])
     due = datetime.fromisoformat(posting["deadline"]) if posting.get("deadline") else None
-    deadline = f"{due:%b} {due.day}" if due else "no deadline"
     flags = json.loads(decision["flags"]) if isinstance(decision.get("flags"), str) else decision.get("flags") or []
-    lines = [
-        f"**{HEADLINES[decision['decision']]}**  `{posting['id']}`",
-        f"**{posting['org']}**, {title}",
-        f"{posting.get('location') or ''} · deadline {deadline} · {posting.get('procedure') or ''}",
-        f"> Screener said **{decision['decision']}**: {decision.get('reason') or ''}",
-    ]
+    footer = [posting.get("location"), f"due {due:%b} {due.day}" if due else "no deadline",
+              posting.get("procedure"), f"`{posting['id']}`"]
+    tail = [f"-# {' · '.join(x for x in footer if x)}"]
     if flags:
-        lines.append(f"Flags: {', '.join(flags)}")
+        tail.insert(0, f"**Flags:** {', '.join(flags)}")
     if posting.get("link"):
-        lines.append(f"<{posting['link']}>")
-    return Card("\n".join(lines)[:1900], "decide", posting["id"])
+        tail.append(f"<{posting['link']}>")
+    end = "\n".join(tail)
+    body = "\n".join(posting_lines(posting, decision))
+    return Card(f"{body[:1890 - len(end)]}\n{end}", "decide", posting["id"])
 
 
 def learning_mode(conn) -> bool:
@@ -287,9 +301,10 @@ def approval_card(posting_id: int) -> Card:
     flags = json.loads(decision["flags"] or "[]") if decision else []
     due = datetime.fromisoformat(posting["deadline"]) if posting.get("deadline") else None
 
+    seen = {**dict(decision), "decision": decision["agent_decision"]} if decision else {}
     head = [
         f"**Ready to submit?**  `{posting_id}`",
-        f"**{posting['org']}**, {clean_title(posting['title'])}",
+        *posting_lines(posting, seen),
         " · ".join(x for x in [posting.get("location"), f"deadline {due:%b} {due.day}" if due else None,
                                posting.get("procedure"), posting.get("site")] if x),
     ]
@@ -306,7 +321,8 @@ def approval_card(posting_id: int) -> Card:
     run_notes = json.loads(app["notes"]) if app and app["notes"] else {}
     if run_notes.get("page_title"):
         # The title read from the application page itself, which the run checked against the posting.
-        head[1] = f"**{posting['org']}**, {run_notes['page_title']}"
+        role = next(i for i, line in enumerate(head) if line.startswith("**Role:**"))
+        head[role] = f"**Role:** {run_notes['page_title']}, {posting['org']}"
     if run_notes.get("files_missing"):
         head.append(f"🚫 **Missing on the Review page:** {', '.join(run_notes['files_missing'])}. Don't submit "
                     "until this is fixed.")
@@ -339,6 +355,13 @@ def approval_card(posting_id: int) -> Card:
     tail = [f"Attached: {', '.join(p.name for p in files)}"]
     if posting.get("link"):
         tail.append(f"<{posting['link']}>")
+
+    # A long card gives up its description, then the screener's reason, before legal answers.
+    for label, keep in (("**Description:**", 16), ("**Suggestion:**", 35)):
+        over = len("\n".join(head + tail)) - 1900
+        if over > 0:
+            at = next(i for i, line in enumerate(head) if line.startswith(label))
+            head[at] = head[at][:max(keep, len(head[at]) - over - 1)] + "…"
 
     # Notes are the first thing to trim so the card fits Discord's 2000 character limit.
     notes = [f"• {n}" for n in summary["package"].get("notes_for_ali", [])]

@@ -37,7 +37,10 @@ RULES.md section 2. Choose only among the lengths and starts this posting actual
 the first offered length in the order 12, 16, 8, 4 months, with the January 2027 start if
 offered. If the posting offers one fixed term, that is the answer. Use the posting's own
 dates, not Elevate's term column, which always says May 2027 to August 2028. Write it like
-"12 months, January 2027 to December 2027"."""
+"12 months, January 2027 to December 2027".
+
+length, period, and summary go on Ali's Discord card. Take them from the posting's own text;
+Elevate's duration field is the fallback for the length."""
 
 # "legal" marks anything Ali must confirm himself on the approval card (RULES.md section 5:
 # export control, Controlled Goods, citizenship, background checks, attestations).
@@ -65,6 +68,11 @@ class Screening(BaseModel):
     reason: str = Field(description="One or two plain sentences Ali can read on his phone.")
     flags: list[Flag] = Field(description="Empty list if none apply.")
     form_term: str = Field(description='e.g. "12 months, January 2027 to December 2027".')
+    length: str = Field(description='Every work term length offered, e.g. "4 months" or "8, 12 or 16 months".')
+    period: str = Field(description='Start and end month, e.g. "May 2027 to August 2027". With several lengths, '
+                                    'the start and the range of ends. Say "not stated" rather than guess the start.')
+    summary: str = Field(description="What the job is, in 3 to 5 short plain sentences: the team or product, what "
+                                     "the student does day to day, and the main tools. No company marketing.")
 
 
 def system_prompt() -> list[dict]:

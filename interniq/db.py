@@ -47,6 +47,9 @@ CREATE TABLE IF NOT EXISTS decisions (
     flags           TEXT,           -- JSON list, e.g. ["borderline"]
     form_term       TEXT,           -- term to pick if a form forces a choice
     model           TEXT,
+    length          TEXT,           -- for the Discord card, e.g. "4 months"
+    period          TEXT,           -- e.g. "May 2027 to August 2027"
+    summary         TEXT,           -- a few plain sentences about the job
     ali_decision    TEXT,           -- apply or skip, from the Discord card
     screened_at     TEXT NOT NULL,
     decided_at      TEXT
@@ -97,6 +100,10 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    have = {row["name"] for row in conn.execute("PRAGMA table_info(decisions)")}
+    for column in ("length", "period", "summary"):  # databases made before these columns existed
+        if column not in have:
+            conn.execute(f"ALTER TABLE decisions ADD COLUMN {column} TEXT")
     return conn
 
 
@@ -195,13 +202,16 @@ def save_decision(conn, posting_id: int, decision: dict) -> None:
     """Store the screener's decision. Keeps any answer Ali already gave."""
     with conn:
         conn.execute(
-            """INSERT INTO decisions (posting_id, agent_decision, reason, flags, form_term, model, screened_at)
-               VALUES (:id, :decision, :reason, :flags, :form_term, :model, :now)
+            """INSERT INTO decisions (posting_id, agent_decision, reason, flags, form_term, model,
+                                      length, period, summary, screened_at)
+               VALUES (:id, :decision, :reason, :flags, :form_term, :model, :length, :period, :summary, :now)
                ON CONFLICT(posting_id) DO UPDATE SET agent_decision = :decision, reason = :reason,
-                   flags = :flags, form_term = :form_term, model = :model, screened_at = :now""",
+                   flags = :flags, form_term = :form_term, model = :model, length = :length,
+                   period = :period, summary = :summary, screened_at = :now""",
             {"id": posting_id, "now": now(), "decision": decision["decision"], "reason": decision.get("reason"),
              "flags": json.dumps(decision.get("flags", [])), "form_term": decision.get("form_term"),
-             "model": decision.get("model")},
+             "model": decision.get("model"), "length": decision.get("length"),
+             "period": decision.get("period"), "summary": decision.get("summary")},
         )
         conn.execute("UPDATE postings SET status = ? WHERE id = ?", (decision["decision"], posting_id))
 

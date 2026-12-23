@@ -195,6 +195,12 @@ with something Ali can run and see working.
   took 3 approvals. Styled checkboxes and radios need a real click on the label's left
   edge, scrolled into view first. The Terms checkbox is ticked (Ali approved); SMS consent
   never is.
+- ✅ **New sites get a driver first** (`applier/drivers.py`, `applier/site_drivers/`): an
+  unknown site gets a no-submit recon run that saves every page to `data/recon/`, the
+  posting holds the queue with a "driver needed" message, and the site's driver is written
+  from the dossier and dry run before Retry applies with it. The generic driver alone is
+  kept for the platforms it already got through (BambooHR, ADP, Oleeo, Dayforce, Breezy,
+  Lever, Tourmaline, TEKsystems).
 - Still to do in Phase 7: BambooHR (Convverge), ADP
   (Peters & Co.), Oleeo (Morgan Stanley), custom sites (TCS, Tourmaline), and possibly a
   generic fallback driver for simple unknown sites.

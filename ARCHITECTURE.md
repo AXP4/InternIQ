@@ -123,6 +123,15 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
   past the resume step. A batch (`apply <ids...>`) shares one sign-in.
 - One-page forms (Eightfold, Greenhouse) are their own final page: filled once, then the
   card. Avature (EA) treats any page it can't place in the step bar as final.
+- **Which driver** (`applier/drivers.py`): a site is named by its platform, or by the job
+  link's host for company pages. It gets its built-in driver, else its own module in
+  `applier/site_drivers/<site>.py`, else the generic driver, but only on sites where
+  the generic driver already got applications through (`GENERIC_PROVEN`). Any other
+  site is new: a recon run fills it page by page without submitting and saves each
+  page (screenshot, HTML of every frame, fields as read) to `data/recon/<site>/<id>/`.
+  The posting then holds the queue with a "driver needed" message in #log. The site's
+  driver is written from that dossier, passes `dryrun <id>` (fills the real form, never
+  submits), and Retry on the message applies with it. `drivers` lists the waiting sites.
 - **Fix on a form card:** while a run has the form open behind a card (`live_form:<id>`
   setting), Fix means "change this answer": the run hands Ali's note to the filler, re-reads
   the page, and posts a new card. Without a live form, Fix rebuilds the package.

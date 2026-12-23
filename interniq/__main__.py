@@ -208,12 +208,27 @@ def propose(*posting_ids: str) -> None:
 
 
 def dryrun(posting_id: str = "", job_url: str = "") -> None:
-    """Fill another job on the same site with this posting's package, stop at Review, abandon."""
+    """Fill a job with this posting's package, stop at Review, never submit. The job is the
+    posting itself unless another url on the same site is given (a decoy)."""
     from interniq.applier import run
 
-    if not posting_id or not job_url:
-        raise SystemExit("Usage: python -m interniq dryrun <posting id> <job url on the same site>")
-    run.run([int(posting_id)], job_url, dry=True)
+    if not posting_id:
+        raise SystemExit("Usage: python -m interniq dryrun <posting id> [job url on the same site]")
+    run.run([int(posting_id)], job_url or None, dry=True)
+
+
+def drivers() -> None:
+    """Sites waiting for a driver of their own, with the recon dossier of each."""
+    from interniq import db
+    from interniq.applier import drivers as registry
+
+    items = registry.still_waiting(db.connect())
+    if not items:
+        print("No site is waiting for a driver.")
+    for key, item in items.items():
+        print(f"{key}: posting {item['posting_id']}, recon {item['at']}\n"
+              f"  dossier: {item['dossier']}\n  outcome: {item['outcome']}\n"
+              f"  driver goes in interniq/applier/site_drivers/{registry.module_name(key)}.py")
 
 
 def apply(*posting_ids: str) -> None:
@@ -292,6 +307,7 @@ COMMANDS = {
     "write": write,
     "propose": propose,
     "dryrun": dryrun,
+    "drivers": drivers,
     "apply": apply,
     "intend": intend,
     "email": email,

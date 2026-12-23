@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from interniq import browser, db, discord_bot
-from interniq.applier import avature, eightfold, generic, greenhouse, icims, oracle, raise_jobs
+from interniq.applier import avature, drivers, eightfold, generic, greenhouse, icims, oracle, raise_jobs
 from interniq.applier import workday as wd
 from interniq.elevate import clean_title
 from interniq.applier.filler import Filler
@@ -218,9 +218,13 @@ def run_one(context, page, posting_id: int, job_url: str | None, dry: bool) -> N
     decision = conn.execute("SELECT form_term FROM decisions WHERE posting_id = ?", (posting_id,)).fetchone()
     if posting["site"] in ("email", "manual", None) and not job_url:
         raise SystemExit(f"{posting_id} has no application website (site {posting['site']!r})")
-    driver = DRIVERS.get(posting["site"] or "", generic)  # any other site: the catch-all driver
-    docs = documents(posting_id)
     url = job_url or posting["link"]
+    driver, key = drivers.driver_for(posting["site"], url, DRIVERS)
+    if driver is None:
+        if not dry:  # a site nobody has a driver for: look, never apply
+            return recon(page, posting, url, key, decision)
+        driver = generic  # a dry run is a test: the catch-all may try it
+    docs = documents(posting_id)
     folder = package.OUTPUT_DIR / str(posting_id)
     shot = folder / ("dry_run_review.png" if dry else "review.png")
     label = f"{posting['org']}, {posting['title']}"  # replaced by the page's own title once it's read
@@ -364,6 +368,37 @@ def run_one(context, page, posting_id: int, job_url: str | None, dry: bool) -> N
             message, files=[confirm_shot] if confirm_shot.exists() else [])]))
         raise wd.Blocked("pressed Submit but saw no confirmation")
     page.wait_for_timeout(5000)
+
+
+def recon(page, posting: dict, url: str, key: str, decision) -> None:
+    """A site with no trusted driver: fill it page by page like a dry run, saving every
+    page to a dossier, then stop. Nothing is submitted. The posting holds the queue until
+    a driver for the site exists (Retry on the #log message then applies with it)."""
+    folder = drivers.recon_folder(key, posting["id"])
+    recorder = drivers.Recorder(page, folder)
+    print(f"  new site {key!r}: recon run, saving pages to {folder}")
+    outcome = "reached the final page (Submit was NOT pressed)"
+    try:
+        filler = Filler(page, generic.SITE, posting, documents(posting["id"]),
+                        decision["form_term"] if decision else None, recorder)
+        filler.screenshot_dir = folder
+        recorder.open_application(page, url)
+        page_title = recorder.page_job_title(page)
+        if not wd.titles_match(posting["title"], page_title, f"{posting['raw_text'] or ''} {url}") and not \
+                recorder.mentions_title(page, posting["title"]):
+            raise wd.Blocked(f"the page is for {page_title!r}, not {posting['title']!r}")
+        recorder.ensure_signed_in(page)
+        recorder.choose_role(page, posting["title"])
+        fill_until_review(page, filler, recorder)
+        (folder / "answers.txt").write_text(answers_report(filler), encoding="utf-8")
+    except Exception as e:  # a stuck recon is still a useful dossier
+        outcome = f"stopped: {type(e).__name__}: {e}"[:400]
+    recorder.finish(posting, url, key, outcome)
+    conn = db.connect()
+    drivers.mark_waiting(conn, key, posting["id"], folder, outcome)
+    print(f"  recon done ({len(recorder.pages)} pages): {outcome}")
+    raise drivers.DriverNeeded(f"{key} needs its own driver. Test run saved {len(recorder.pages)} pages "
+                               f"to {folder.relative_to(drivers.config.ROOT)} ({outcome}). Nothing was submitted.")
 
 
 def wait_for_decision(page, conn, posting_id: int, label: str, notes: dict, on_fix=None) -> str | None:

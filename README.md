@@ -62,7 +62,14 @@ it's on.
 | `oracle` | Seaspan | pill buttons, address search that wipes itself, resume import |
 | `generic` | BambooHR, ADP, Oleeo, company pages | anything without its own driver (below) |
 
-The **generic driver** handles sites it has never seen. It reads labels from each field's
+A site with no driver of its own is never applied to blind. The agent first does a test
+run that fills the form page by page and never submits, saving a screenshot, the HTML, and
+the fields it read on every page. The job waits in the queue with a "driver needed"
+message until that site has a driver, written from the saved pages and checked with a
+dry run. Then the application goes through as usual.
+
+The **generic driver** is the base new drivers build on, and it still runs on its own
+for the platforms it has already handled end to end. It reads labels from each field's
 surroundings, opens custom dropdown menus, answers popups with their own buttons, creates
 accounts, follows email verification links, reads emailed codes from Outlook, finds Yes/No
 questions hidden inside web components from the site's own error message, and gives every

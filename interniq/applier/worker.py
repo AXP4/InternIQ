@@ -64,6 +64,10 @@ def hold(conn, posting_id: int, label: str, why: str) -> None:
     if app and app["site"] == "manual" and app["state"] == "pending":
         text = (f"⏸️ **Queue waiting on {label}** (`{posting_id}`): it's yours to submit (card in #approvals). "
                 "Tap Submit on that card when it's done; nothing else starts before then.")
+    elif "needs its own driver" in why:
+        text = (f"🛠️ **Driver needed for {label}** (`{posting_id}`): {why[:400]}\n"
+                "The queue waits on this one. Once the driver is built and has passed a no-submit test, "
+                "tap 🔁 Retry to apply with it, or Skip.")
     else:
         text = (f"❌ **Stuck on {label}** (`{posting_id}`): {why[:300]}\n"
                 "The queue waits on this one; nothing else starts. Tap 🔁 Retry once it's fixed, or Skip.")

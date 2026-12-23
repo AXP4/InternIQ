@@ -29,7 +29,7 @@ Rules:
   "Co op" as "Coop" and use commas or new sentences instead of dashes.
 - Body: a greeting, 2 or 3 short paragraphs, then the signature. Say the documents are
   attached, one sentence on why this role (taken from the cover letter), and the availability
-  sentence "I am available starting January 2027." Never state a term length.
+  sentence "I am available starting {start}." with the start given in <start>. Never state a term length.
 - No contractions anywhere (Ali's preference): write "I am", "I would", "I have", "do not",
   "it is", never "I'm", "I'd", "I've", "don't", "it's".
 - One closing line before the signature (for example "Thank you for your time."), never two.
@@ -60,7 +60,8 @@ def compose(posting: dict, summary: dict, attachments: list[str], previous: dict
     client = usage.client()
     letter = "\n\n".join(summary["package"].get("paragraphs", []))
     keys = ("org", "title", "location", "email", "additional_info", "description")
-    prompt = (f"<signature>\n{signature()}\n</signature>\n"
+    from interniq.writer.checks import start
+    prompt = (f"<signature>\n{signature()}\n</signature>\n<start>{start(posting)}</start>\n"
               f"<posting>{json.dumps({k: posting[k] for k in keys})}</posting>\n"
               f"<cover_letter>{letter}</cover_letter>\n"
               f"<attachments>{json.dumps(attachments)}</attachments>\n"

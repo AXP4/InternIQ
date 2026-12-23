@@ -25,14 +25,15 @@ EXAMPLES = config.ROOT / "data" / "base" / "example_letters"
 INSTRUCTIONS = """You write internship application packages for Ali Alanizi, a third year
 Software Engineering student at the University of Calgary. For each posting you choose the
 focus phrase for his resume profile line and write his cover letter in his voice. The
-documents never state a term length: Ali is available January 2027 through August 2028.
+documents never state a term length: Ali is available May 2027 through August 2028 (January 2027
+only for a posting that itself starts in January; each posting message gives the start to use).
 
 Follow RULES.md (screening context, availability, resume profile line), the cover letter
 template and its writing rules, and the tone of the approved example letters. Claim only what is
 in profile_facts.md. The example letters show tone and structure; never reuse a
 company specific line from them. Their Re: lines and closing sentences are outdated (they
 state term lengths and a May 2027 start): never copy those; write the Re: line and the
-closing from the template (January 2027 start, through August 2028, no term length).
+closing from the template (the start given with the posting, through August 2028, no term length).
 
 Letter paragraphs: plain sentences, 4 or 5 paragraphs, fitting one page with the header
 (about 330 to 400 words total). You may wrap a project name in <i></i> and the availability
@@ -104,8 +105,10 @@ def posting_message(posting: dict, letter_wanted: bool, previous: dict | None = 
             "would break a rule or claim something not in profile_facts.md, follow the rules and "
             "explain in notes_for_ali."
         )
+    from interniq.writer.checks import start
     return (
-        f"Today's date is {today:%B} {today.day}, {today:%Y}.\n\n"
+        f"Today's date is {today:%B} {today.day}, {today:%Y}.\n"
+        f"Ali's start for this posting: {start(posting)} (use it in the closing sentence).\n\n"
         f"<posting>\n{json.dumps(fields, indent=1, ensure_ascii=False)}\n</posting>\n\n{task}"
     )
 

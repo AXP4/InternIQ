@@ -21,9 +21,20 @@ FOCUS_PHRASES = [
 AI_FOCUS = "software development and AI assisted automation"  # AI positive postings only
 
 CLOSING = re.compile(
-    r"I can start in January 2027 and am available for any term through August 2028, "
+    r"I can start in (January|May) 2027 and am available for any term through August 2028, "
     r"(am ready to relocate to [^,]+, )?and would welcome the chance to talk\."
 )
+# Ali's start (decided 2026-12-22): May 2027, since January jobs are filled by late December.
+# A posting that itself starts in January (or "immediately") still gets January: he would
+# drop his winter courses for it.
+JANUARY_START = re.compile(r"\bwinter 2027\b|\bjanuary 2027\b|\bjan\.? 2027\b|\bstart(ing)? immediately\b|"
+                           r"\bimmediate start\b|\bas soon as possible\b", re.I)
+
+
+def start(posting: dict) -> str:
+    """The start Ali gives for this posting: "January 2027" or "May 2027"."""
+    text = " ".join(str(posting.get(k) or "") for k in ("term_start", "term", "description", "additional_info"))
+    return "January 2027" if JANUARY_START.search(text) else "May 2027"
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
 TERM_LENGTH = re.compile(r"\b\d+\s*months?\b", flags=re.IGNORECASE)
 PAST_AUGUST_2028 = re.compile(r"\b(September|October|November|December) 2028\b|\b20(29|[3-9]\d)\b")
@@ -59,17 +70,20 @@ def check(package: Package, posting: dict) -> list[str]:
 
     closing = CLOSING.search(plain(package.paragraphs[-1])) if package.paragraphs else None
     away = outside_calgary(posting.get("location"))
+    when = start(posting)
+    if closing and closing.group(1) + " 2027" != when:
+        problems.append(f'The closing must say "I can start in {when}" for this posting.')
     if not closing:
-        problems.append('The last paragraph must contain the exact sentence "I can start in January 2027 and '
+        problems.append(f'The last paragraph must contain the exact sentence "I can start in {when} and '
                         'am available for any term through August 2028, and would welcome the chance to talk." '
                         '(with "am ready to relocate to {city}, " before "and would welcome" if the job is outside Calgary).')
-    elif away is True and not closing.group(1):
+    elif away is True and not closing.group(2):
         problems.append('This job is outside Calgary: add "am ready to relocate to {city}, " before "and would welcome".')
-    elif away is False and closing.group(1):
+    elif away is False and closing.group(2):
         problems.append("This job is in Calgary: remove the relocation clause from the closing.")
     if TERM_LENGTH.search(body):
         problems.append(f'The letter mentions a term length ("{TERM_LENGTH.search(body).group(0)}"). '
-                        "State only the January 2027 through August 2028 availability.")
+                        f"State only the {when} through August 2028 availability.")
     if late := PAST_AUGUST_2028.search(body):
         problems.append(f'The letter mentions a date past August 2028 ("{late.group(0)}"). Ali returns to school then.')
     if TERM_LENGTH.search(package.re_line) or re.search(rf"\b({MONTHS}) 20\d\d\b", package.re_line):

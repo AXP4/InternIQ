@@ -80,7 +80,7 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
 - **Resume (`resume.py`):** built from structured data (`config/resume.yaml`) into a PDF
   that matches Ali's master resume (spacing measured from it). Only the profile line
   changes per job: the focus phrase, from the list in `RULES.md` section 3. Availability is
-  always "January 2027 through August 2028". Never edit the old PDF with overlays.
+  always "May 2027 through August 2028" (January 2027 for a posting that starts then). Never edit the old PDF with overlays.
 - **Transcript:** copied unchanged from `data/base/transcript.pdf` when required.
 - **File names:** default `Ali_Alanizi_<Document>.pdf`; if the posting specifies a naming convention, follow it exactly.
 - **Checks (`checks.py`):** one page, no lines past the margin, correct names, dates, and

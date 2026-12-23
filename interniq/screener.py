@@ -34,10 +34,10 @@ Not reasons to ask or skip:
 
 Also give form_term: the term Ali should pick if an application form forces a choice, per
 RULES.md section 2. Choose only among the lengths and starts this posting actually offers:
-the first offered length in the order 12, 16, 8, 4 months, with the January 2027 start if
-offered. If the posting offers one fixed term, that is the answer. Use the posting's own
+the first offered length in the order 12, 16, 8, 4 months, with the May 2027 start if
+offered (January 2027 only when the posting itself starts in January). If the posting offers one fixed term, that is the answer. Use the posting's own
 dates, not Elevate's term column, which always says May 2027 to August 2028. Write it like
-"12 months, January 2027 to December 2027".
+"12 months, May 2027 to April 2028".
 
 place, length, period, and summary go on Ali's Discord card. Take them from the posting's own text;
 Elevate's duration field is the fallback for the length. When the text gives no dates, work
@@ -69,7 +69,7 @@ class Screening(BaseModel):
     decision: Literal["apply", "skip", "ask"]
     reason: str = Field(description="One or two plain sentences Ali can read on his phone.")
     flags: list[Flag] = Field(description="Empty list if none apply.")
-    form_term: str = Field(description='e.g. "12 months, January 2027 to December 2027".')
+    form_term: str = Field(description='e.g. "12 months, May 2027 to April 2028".')
     place: str = Field(description='City and province or country, then how the work is done: "Calgary, AB (hybrid)", '
                                    '"Toronto, ON (on site)", "Remote, Canada". If the posting does not say hybrid, '
                                    'remote or on site, give the city only.')

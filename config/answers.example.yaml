@@ -40,7 +40,7 @@ work_authorization:
   current_or_former_employee_of_company: false
 
 availability:
-  available: TODO              # e.g. January 2027 through August 2028
+  available: TODO              # e.g. May 2027 through August 2028
   # When a form makes you pick a term length: choose from its options in this order.
   term_preference_order: [12, 16, 8, 4]
   open_to_terms: [4, 8, 12, 16]

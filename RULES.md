@@ -60,20 +60,23 @@ layout, PCB, silicon validation), mechanical or civil design.
   employer link check: the application doesn't go through that link.
 
 ## 2. Availability and term choice
-- **Ali's window:** January 2027 through August 2028. Never offer availability past
+- **Ali's window:** May 2027 through August 2028 (changed from January on 2026-12-22: January
+  jobs are filled by then). A posting that itself starts in January 2027 or "immediately" gets
+  January 2027 instead; Ali would drop his winter courses for it. Never offer availability past
   August 2028 (he returns to school in September 2028).
 - The resume and cover letter state only that window, never a term length. Exception: when
   the posting itself asks applicants to state a term preference, the letter states it in one
   sentence, lengths written as words, following the order below (e.g. Whitecap 152326).
 - Term selection only happens on application forms that force a choice:
   - **Length priority:** 12 months, then 16, then 8, then 4.
-  - **Start:** always the January 2027 start when offered; otherwise the posting's other start.
+  - **Start:** the May 2027 start when offered (January 2027 for a posting that starts then);
+    otherwise the posting's other start.
   - If the form allows more than one selection, select every term Ali could do.
 
 ## 3. Resume profile line
 Template:
 > Dedicated Software Engineering student at University of Calgary seeking an internship in
-> {focus}. Available January 2027 through August 2028.
+> {focus}. Available May 2027 through August 2028.
 
 `{focus}` must be one of these phrases: "software development", "software development and
 data analytics", "machine learning and software development", "AI, data, and software

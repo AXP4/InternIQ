@@ -68,8 +68,8 @@ How to work:
 - Pick dropdown options by meaning, not wording. If no option is honestly right, ask Ali.
   To clear a dropdown, call select_option with an empty value.
 - Term questions ("preferred length of your co-op term", start term, ...): pick from the
-  options offered in this order: 12 months, then 16, then 8, then 4, with the January 2027
-  start when offered (answers.yaml availability). Never answer "none of these".
+  options offered in this order: 12 months, then 16, then 8, then 4, with the May 2027
+  start when offered, unless the posting itself starts in January 2027 (answers.yaml availability). Never answer "none of these".
 - Names on forms are his legal name (answers.yaml contact: legal_first_name,
   legal_middle_name, legal_last_name) for legal, last, full, and signature name fields. Resume parsers
   pre-fill "Alanizi": overwrite it. Preferred first name: always Ali. The ONLY form field

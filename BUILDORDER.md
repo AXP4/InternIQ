@@ -49,7 +49,8 @@ with something Ali can run and see working.
   - Ali added rules while reviewing the samples: a margin check and a fixed resume focus
     phrase list.
   - Availability changed from a per posting term to one window: documents never state a
-    term length, only "January 2027 through August 2028", with an exact closing sentence.
+    term length, only "May 2027 through August 2028" (January before 2026-12-22), with an
+    exact closing sentence.
     Term choice moved to the applier (forms that force one).
   - Elevate's Term column shows "May 2027 - August 2028" on every posting; the real term is
     in the posting's own fields and description.

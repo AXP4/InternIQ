@@ -20,7 +20,7 @@ from interniq.writer import fonts
 RESUME_YAML = config.ROOT / "config" / "resume.yaml"
 PROFILE_TEMPLATE = (
     "Dedicated Software Engineering student at University of Calgary seeking an internship in "
-    "{focus}. Available January 2027 through August 2028."
+    "{focus}. Available {start} through August 2028."
 )
 
 W, H = LETTER
@@ -71,8 +71,8 @@ def wrap(text: str, font: str, width: float, first_width: float | None = None) -
     return lines
 
 
-def profile_line(focus: str) -> str:
-    text = PROFILE_TEMPLATE.format(focus=focus)
+def profile_line(focus: str, start: str = "May 2027") -> str:
+    text = PROFILE_TEMPLATE.format(focus=focus, start=start)
     if len(wrap(text, REGULAR, RIGHT - LEFT)) > 2:
         raise ValueError(f"Profile line is longer than 2 lines: {text}")
     return text

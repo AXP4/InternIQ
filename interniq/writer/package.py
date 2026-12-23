@@ -28,11 +28,11 @@ def letter_wanted(posting: dict) -> bool:
     return any("cover" in m.lower() for m in posting["materials"]) or "cover letter" in text
 
 
-def render(package: Package, out_dir, data: dict, with_letter: bool) -> list[str]:
+def render(package: Package, out_dir, data: dict, with_letter: bool, start: str = "May 2027") -> list[str]:
     """Write the PDFs. Returns layout problems (profile too long, letter too long)."""
     problems = []
     try:
-        profile = resume.profile_line(package.resume_focus)
+        profile = resume.profile_line(package.resume_focus, start)
         resume.build(out_dir / package.resume_file_name, profile, data)
     except ValueError as e:
         problems.append(f"{e}. Use a shorter resume_focus.")
@@ -89,7 +89,7 @@ def write(posting_id: int, feedback: str | None = None) -> dict:
             package.cover_letter_file_name = "Ali_Alanizi_Cover_Letter.pdf"
         found = checks.check(package, posting) if with_letter else []
         found += checks.check_focus(package)
-        return found + render(package, out_dir, data, with_letter)
+        return found + render(package, out_dir, data, with_letter, checks.start(posting))
 
     package = composer.draft()
     problems = problems_in(package)

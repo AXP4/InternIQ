@@ -42,6 +42,9 @@ def view_for(card: Card) -> discord.ui.View | None:
     if card.buttons == "decide":
         view.add_item(DecideButton("apply", card.posting_id))
         view.add_item(DecideButton("skip", card.posting_id))
+    elif card.buttons == "hold":
+        view.add_item(HoldButton("retry", card.posting_id))
+        view.add_item(HoldButton("skip", card.posting_id))
     else:
         for action in ("submit", "fix", "skip"):
             view.add_item(ApprovalButton(action, card.posting_id))
@@ -164,7 +167,9 @@ class DecideButton(discord.ui.DynamicItem[discord.ui.Button], template=r"decide:
             from interniq.applier import worker
             place = worker.enqueue(self.posting_id)
             worker.spawn()
-            note = (" · writing and applying now; the final card comes to #approvals" if place == 1
+            stuck = worker.held(db.connect())
+            note = (f" · queued (#{place}); the queue is waiting on `{stuck}` first (see #log)" if stuck
+                    else " · writing and applying now; the final card comes to #approvals" if place == 1
                     else f" · queued (#{place}); applications run one at a time")
             await interaction.response.edit_message(
                 content=with_note(interaction.message.content, f"{answer_label(self.choice)}{note}"), view=None)
@@ -386,16 +391,56 @@ class ApprovalButton(discord.ui.DynamicItem[discord.ui.Button],
                       f"run is waiting, start one: `python -m interniq email {self.posting_id}`.)")
         elif self.action == "submit" and app and app["site"] == "manual" and app["state"] != "submitted":
             # Submit-it-yourself applications are sent by Ali; Submit means "I did it".
+            from interniq.applier import run as applier_run, worker
+            from interniq.elevate import clean_title
             db.mark_submitted(conn, self.posting_id)
-            result = ("📨 **Recorded as sent.** Elevate \"I intend to apply\" is queued: "
-                      "`python -m interniq intend` (after `unblock` while Elevate is blocked).")
+            posting = conn.execute("SELECT org, title FROM postings WHERE id = ?", (self.posting_id,)).fetchone()
+            applier_run.report_later(conn, self.posting_id, f"{posting['org']}, {clean_title(posting['title'])} (sent by you)")
+            worker.release(conn, self.posting_id, retry=False)  # also does the Elevate click and the ✅
+            result = "📨 **Recorded as sent by you.** The ✅ comes to #log after Elevate's \"I intend to apply\"."
         elif self.action == "submit":
             db.set_application_state(conn, self.posting_id, "approved")
             result = "✅ **Approved.** It will be submitted when the applier runs."
         else:
             db.set_application_state(conn, self.posting_id, "skipped")
+            from interniq.applier import worker
+            if worker.held(conn) == self.posting_id:
+                worker.release(conn, self.posting_id, retry=False)
             result = "❌ **Skipped.** Saved as a skip for the screener too."
         await interaction.response.edit_message(content=with_note(interaction.message.content, result), view=None)
+
+
+class HoldButton(discord.ui.DynamicItem[discord.ui.Button], template=r"hold:(?P<action>retry|skip):(?P<pid>\d+)"):
+    """Retry or Skip for the job the queue is waiting on."""
+
+    def __init__(self, action: str, posting_id: int):
+        label, emoji, style = {"retry": ("Retry", "🔁", discord.ButtonStyle.primary),
+                               "skip": ("Skip", "❌", discord.ButtonStyle.secondary)}[action]
+        super().__init__(discord.ui.Button(label=label, emoji=emoji, style=style,
+                                           custom_id=f"hold:{action}:{posting_id}"))
+        self.action, self.posting_id = action, posting_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match, /):
+        return cls(match["action"], int(match["pid"]))
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.guild_id != config.channel_id("DISCORD_GUILD_ID"):
+            return
+        from interniq.applier import worker
+        conn = db.connect()
+        app = db.get_application(conn, self.posting_id)
+        if self.action == "skip":
+            if app and app["state"] != "submitted":
+                db.set_application_state(conn, self.posting_id, "skipped")
+            worker.release(conn, self.posting_id, retry=False)
+            note = "❌ **Skipped.** The queue moves on."
+        else:
+            if app and app["state"] in ("fixing", "approved"):
+                db.set_application_state(conn, self.posting_id, "pending")  # a fresh card, a fresh tap
+            worker.release(conn, self.posting_id, retry=True)
+            note = "🔁 **Retrying now** with the latest code; the card comes to #approvals."
+        await interaction.response.edit_message(content=with_note(interaction.message.content, note), view=None)
 
 
 class FixModal(discord.ui.Modal, title="What should change?"):
@@ -580,7 +625,7 @@ def run() -> None:
     intents = discord.Intents.default()
     intents.message_content = True
     client = discord.Client(intents=intents)
-    client.add_dynamic_items(DecideButton, ApprovalButton)
+    client.add_dynamic_items(DecideButton, ApprovalButton, HoldButton)
 
     @client.event
     async def on_ready():

@@ -193,15 +193,13 @@ def send_approved(conn, waiting: dict) -> None:
                 except outlook.OutlookError as e:
                     print(f"{posting_id}: not sent ({e})")
                     discord_bot.call(discord_bot.send("DISCORD_LOG_CHANNEL_ID",
-                                                      f"⚠️ {label} (`{posting_id}`): the email was NOT sent ({e}). "
+                                                      f"❌ {label} (`{posting_id}`): the email was NOT sent ({e}). "
                                                       "Send it from Outlook yourself or tell me to retry."))
                     continue
                 db.mark_submitted(conn, posting_id)
                 sent_any = True
-                message = f"📨 **Sent** {label} (`{posting_id}`) from your Outlook to {notes['to']} (it is in Sent Items)."
-                print(message)
-                discord_bot.call(discord_bot.send("DISCORD_LOG_CHANNEL_ID",
-                                                  message + "\n" + run.after_submit(context, conn, posting_id)))
+                print(f"{posting_id}: sent to {notes['to']} (in Sent Items); the ✅ follows the Elevate click")
+                run.report_later(conn, posting_id, f"{label} (email to {notes['to']}, in Sent Items)")
             if waiting:
                 time.sleep(10)
     if sent_any:

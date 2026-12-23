@@ -9,6 +9,7 @@ Dry run: fill a decoy job, screenshot its Review page to #log, never submit.
 import json
 import re
 import time
+from pathlib import Path
 
 from interniq import browser, db, discord_bot
 from interniq.applier import avature, eightfold, generic, greenhouse, icims, oracle, raise_jobs
@@ -354,12 +355,14 @@ def run_one(context, page, posting_id: int, job_url: str | None, dry: bool) -> N
     safe_shot(page, confirm_shot)
     if confirmed:
         db.mark_submitted(conn, posting_id)
-        message = f"📨 **Submitted** {label} (`{posting_id}`).\n" + after_submit(context, conn, posting_id)
+        report_later(conn, posting_id, label, confirm_shot)  # ✅ after the Elevate click
+        print(f"  submitted; the ✅ goes to #log after Elevate's 'I intend to apply'")
     else:
-        message = (f"⚠️ Clicked Submit on {label} (`{posting_id}`) but didn't see a confirmation. "
-                   "Check the screenshot and your email.")
-    discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID",
-                                           [discord_bot.Card(message, files=[confirm_shot] if confirm_shot.exists() else [])]))
+        message = (f"❓ **Pressed Submit on {label}** (`{posting_id}`) but saw no confirmation, so it's NOT "
+                   "recorded as submitted. Check the screenshot and your email.")
+        discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID", [discord_bot.Card(
+            message, files=[confirm_shot] if confirm_shot.exists() else [])]))
+        raise wd.Blocked("pressed Submit but saw no confirmation")
     page.wait_for_timeout(5000)
 
 
@@ -483,15 +486,18 @@ def run_elevate(context, page, posting_id: int) -> None:
     confirm_shot = folder / "submitted.png"
     safe_shot(tab, confirm_shot)
     tab.close()
+    files = [confirm_shot] if confirm_shot.exists() else []
     if posting_id in elevate_apply.submitted_jobs(page):
         db.mark_submitted(conn, posting_id)
         db.set_elevate_status(conn, posting_id, elevate_apply.SUBMITTED)
-        message = f"📨 **Submitted on Elevate** {label} (`{posting_id}`); it's listed under Application Submitted."
-    else:
-        message = (f"⚠️ Pressed Submit Application on {label} (`{posting_id}`) but it isn't listed under "
-                   "Application Submitted. Check the screenshot and Elevate.")
-    discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID",
-                                           [discord_bot.Card(message, files=[confirm_shot] if confirm_shot.exists() else [])]))
+        message = (f"✅ **Submitted on Elevate** {label} (`{posting_id}`): listed under Application Submitted "
+                   "(applied inside Elevate, so there's no 'I intend to apply' to click).")
+        discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID", [discord_bot.Card(message, files=files)]))
+        return
+    discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID", [discord_bot.Card(
+        f"❓ **Pressed Submit Application on {label}** (`{posting_id}`) but it isn't listed under Application "
+        "Submitted, so it's NOT recorded as submitted. Check the screenshot and Elevate.", files=files)]))
+    raise wd.Blocked("pressed Submit Application but Elevate doesn't list it")
 
 
 def run(posting_ids: list[int], job_url: str | None = None, dry: bool = False) -> None:
@@ -523,11 +529,43 @@ def run(posting_ids: list[int], job_url: str | None = None, dry: bool = False) -
         intent_visit(conn)
 
 
+def report_later(conn, posting_id: int, label: str, shot=None) -> None:
+    """A confirmed submit. Its ✅ message waits for Elevate's "I intend to apply" (Ali's rule:
+    the log says submitted only when both are done)."""
+    waiting = [w for w in json.loads(db.get_setting(conn, "log_pending", "") or "[]") if w[0] != posting_id]
+    db.set_setting(conn, "log_pending", json.dumps(waiting + [[posting_id, label, str(shot) if shot else ""]]))
+
+
+def submitted_card(posting_id: int, label: str, shot: str, intent_line: str) -> "discord_bot.Card":
+    files = [Path(shot)] if shot and Path(shot).exists() else []
+    return discord_bot.Card(f"✅ **Submitted** {label} (`{posting_id}`).\n{intent_line}", files=files)
+
+
 def intent_visit(conn) -> None:
-    """One Chrome visit for every "I intend to apply" this run queued."""
-    if not intent.pending(conn) or db.get_setting(conn, "elevate_blocked", ""):
+    """One Chrome visit: "I intend to apply" for every confirmed submit, then each one's ✅
+    message (plus any older click still pending)."""
+    waiting = json.loads(db.get_setting(conn, "log_pending", "") or "[]")
+    if not waiting and not intent.pending(conn):
         return
-    with browser.open_browser(elevate=True) as context:
-        lines = intent.express_all(context)
-    print("\n".join(lines))
-    discord_bot.call(discord_bot.send("DISCORD_LOG_CHANNEL_ID", "Elevate 'I intend to apply':\n" + "\n".join(lines)))
+    cards = []
+    if db.get_setting(conn, "elevate_blocked", ""):
+        cards = [submitted_card(p, label, shot, "⛔ Elevate is blocked: 'I intend to apply' waits for "
+                                "`python -m interniq intend`.") for p, label, shot in waiting]
+    else:
+        try:
+            with browser.open_browser(elevate=True) as context:
+                for p, label, shot in waiting:
+                    cards.append(submitted_card(p, label, shot, after_submit(context, conn, p)))
+                rest = intent.express_all(context) if intent.pending(conn) else []
+            if rest:
+                cards.append(discord_bot.Card("Elevate 'I intend to apply' (earlier ones):\n" + "\n".join(rest)))
+        except Exception as e:
+            done = {c.text.split("`")[1] for c in cards}
+            cards += [submitted_card(p, label, shot, f"⚠️ 'I intend to apply' wasn't clicked ({str(e)[:150]}); "
+                                     "`python -m interniq intend` does it.")
+                      for p, label, shot in waiting if str(p) not in done]
+    for card in cards:
+        print(card.text)
+    if cards:
+        discord_bot.call(discord_bot.send_many("DISCORD_LOG_CHANNEL_ID", cards))
+    db.set_setting(conn, "log_pending", "")

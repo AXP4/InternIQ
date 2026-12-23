@@ -7,7 +7,7 @@ Built from the recon of posting 154489. What differs from the generic driver:
 - Documents are upload tiles, not file inputs: the tile's plus icon opens a dialog that
   holds the real file box. Each tile is listed as a file question with id sfdoc<N>.
 - Dates are ui5 calendar widgets (shadow DOM, MM/DD/YYYY) that the generic reader
-  doesn't see; each is listed as a date question with id sfdate<N>.
+  doesn't see; each is listed as a date question with id sfdate_<the widget's id>.
 - The final button is "Apply", next to "Save". Save is never pressed; Apply only by an
   approved submit.
 Everything else (sign in, account, text boxes, the paginated dropdowns, the terms
@@ -59,28 +59,28 @@ def tile_file(tile) -> str:
     return ""
 
 
-DATE_BOX = ".datePicker:visible"
+# Date widgets are found by their own element id ("253:_datepicker"), which stays the
+# same while the page is open; their value is read from the widget's value property.
+DATES_JS = r"""() => [...document.querySelectorAll('.datePicker')].filter(b => b.offsetWidth).map(b => {
+    const label = document.querySelector(`label[for="${b.id}"]`);
+    const widget = b.querySelector('[ui5-date-picker]');
+    return {box: b.id, label: label ? label.innerText.replace('*', '').replace(/\s+/g, ' ').trim() : '',
+            required: !!(label && label.querySelector('.requiredField')),
+            title: widget ? widget.getAttribute('title') || '' : '',
+            value: widget ? (widget.value || widget.getAttribute('value') || '') : ''};
+})"""
 
 
-def date_boxes(page: Page) -> list:
-    return page.locator(DATE_BOX).all()
-
-
-def date_field(page: Page, box, n: int) -> dict:
-    box_id = box.get_attribute("id") or ""
-    label = page.locator(f'label[for="{box_id}"]')
-    text = re.sub(r"\s+", " ", label.first.inner_text().replace("*", "")).strip() if label.count() else ""
-    widget = box.locator("[ui5-date-picker]").first
-    value = (widget.get_attribute("value") or "") if widget.count() else ""
-    return {"id": f"sfdate{n}", "kind": "date", "label": text or (widget.get_attribute("title") or f"Date {n}"),
-            "required": bool(label.count() and label.first.locator(".requiredField").count()), "value": value,
-            "note": "MM/DD/YYYY; use set_date with month, day and year"}
+def dates(page: Page) -> list[dict]:
+    return [{"id": f"sfdate_{d['box']}", "kind": "date", "label": d["label"] or d["title"] or "Date",
+             "required": d["required"], "value": d["value"],
+             "note": "MM/DD/YYYY; use set_date with month, day and year"} for d in page.evaluate(DATES_JS)]
 
 
 def read_page(page: Page) -> dict:
     expand(page)
     snapshot = generic.read_page(page)
-    snapshot["fields"] += [date_field(page, b, n) for n, b in enumerate(date_boxes(page), start=1)]
+    snapshot["fields"] += dates(page)
     for n, tile in enumerate(tiles(page), start=1):
         label = tile_label(tile)
         required = tile.locator(".requiredField").count() > 0
@@ -138,25 +138,23 @@ def upload(page: Page, field_id: str, path: str) -> str:
 
 
 def set_date(page: Page, field_id: str, month: str = "", year: str = "", day: str = "") -> str:
-    if not field_id.startswith("sfdate"):
+    if not field_id.startswith("sfdate_"):
         return generic.set_date(page, field_id, month, year, day)
-    found = date_boxes(page)
-    n = int(field_id[6:]) - 1
-    if n >= len(found):
-        return "that date box is gone; read the page again"
+    box_id = field_id[len("sfdate_"):]
     if not (month and year):
         return "this date needs a month and a year (the day defaults to 1 if the question is about a month)"
     wanted = f"{int(month):02d}/{int(day or 1):02d}/{year}"
-    box = found[n].locator("input").first  # inside the widget's shadow root
-    box.click()
-    box.fill(wanted)
-    box.press("Enter")
-    page.keyboard.press("Tab")
-    page.wait_for_timeout(1000)
-    shown = date_field(page, found[n], n + 1)["value"] or box.input_value()
+    box = page.locator(f'[id="{box_id}"] input').first  # inside the widget's shadow root
+    if not box.count():
+        return "that date box is gone; read the page again"
+    box.click(timeout=5000)
+    box.fill(wanted, timeout=5000)
+    box.press("Tab")  # never Enter: in a form it can press the form's button
+    page.wait_for_timeout(1500)
+    shown = next((d["value"] for d in dates(page) if d["id"] == field_id), "")
     if shown != wanted:
         return (f"typed {wanted} but the box now shows {shown!r} (the site may limit the dates it accepts): "
-                "call record_unsure with both dates so Ali sees it")
+                "do NOT retry; call record_unsure with both dates so Ali sees it")
     return f"ok ({wanted})"
 
 

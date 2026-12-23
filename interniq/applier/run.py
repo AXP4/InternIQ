@@ -256,6 +256,11 @@ def run_one(context, page, posting_id: int, job_url: str | None, dry: bool) -> N
         if hasattr(driver, "choose_role"):
             driver.choose_role(page, posting["title"])
         fill_until_review(page, filler, driver)
+        if hasattr(driver, "read_page"):
+            values = [f for f in driver.read_page(page)["fields"] if f["kind"] in ("text", "textarea", "select")]
+            if values and not any(str(f.get("value") or "").strip() for f in values):
+                raise wd.Blocked("The form is still empty after filling (the fields weren't readable); "
+                                 "no card, nothing to submit")
         if hasattr(driver, "card_notes"):
             filler.unsure[:0] = driver.card_notes(page)
         if hasattr(driver, "after_submit_page"):

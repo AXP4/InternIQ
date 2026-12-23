@@ -40,7 +40,7 @@ READ_FIELDS_JS = r"""
     const type = (el.type || '').toLowerCase();
     if (['hidden', 'submit', 'button', 'image', 'reset', 'search'].includes(type)) continue;
     if (type !== 'file' && !vis(el)) continue;
-    if (el.closest('[role="dialog"]')) continue;
+    if (el.closest('[role="dialog"]') && !window.__iiqDialogs) continue;  // set when the form itself is a popup
     if (type === 'radio') { if (radios.has(el.name)) continue; radios.add(el.name); }
     if (!el.dataset.iiq) el.dataset.iiq = 'f' + (++window.__iiq);
     const label = labelOf(el);

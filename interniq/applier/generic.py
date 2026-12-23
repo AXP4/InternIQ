@@ -266,6 +266,10 @@ def read_page(page: Page) -> dict:
     page.wait_for_timeout(1500)
     accept_consent(page)
     send_code_to_email(page)
+    # An "Apply now" form that opens as a popup: its fields count (other popups are
+    # consents and code boxes, handled above).
+    page.evaluate("""() => { window.__iiqDialogs = [...document.querySelectorAll('[role="dialog"]')].some(d =>
+        d.offsetWidth && d.querySelectorAll('input:not([type=hidden]), select, textarea').length >= 3); }""")
     ant = page.evaluate(ANT_JS)
     ant_ids = {f["id"] for f in ant}
     fields = [f for f in page.evaluate(ef.READ_FIELDS_JS) if f["id"] not in ant_ids]

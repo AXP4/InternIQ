@@ -9,7 +9,7 @@ more), and sends me a Discord card. Nothing is submitted until I tap **Submit**.
 
 | | |
 |---|---|
-| Applications submitted | **39**, across 11 kinds of application sites plus email and the job board itself |
+| Applications submitted | **57**, across 12 kinds of application sites plus email and the job board itself |
 | Screening agreement | I agreed with **13 of 13** of the screener's skip decisions |
 
 ## How it works

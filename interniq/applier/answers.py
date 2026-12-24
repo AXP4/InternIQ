@@ -10,7 +10,7 @@ from datetime import datetime
 
 import yaml
 
-from interniq import config, discord_bot
+from interniq import config, discord_bot, health
 
 ANSWERS = config.ROOT / "config" / "answers.yaml"
 LEARNED = config.ROOT / "config" / "learned_answers.yaml"
@@ -36,6 +36,7 @@ def learn(question: str, answer: str, posting_id: int | None) -> None:
 
 def ask_ali(question: str, posting_label: str, posting_id: int | None) -> str | None:
     """Ask on Discord, wait for the answer, and save it for next time."""
+    health.step(f"Asked you on Discord: {question[:80]}")
     answer = discord_bot.call(discord_bot.ask(f"**{posting_label}**\n{question}"))
     if answer:
         learn(question, answer, posting_id)

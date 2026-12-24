@@ -44,6 +44,25 @@ def crawl() -> None:
 
 
 def daily() -> None:
+    """The daily check, recorded for the health check: when it finished and whether it worked."""
+    import json
+
+    from interniq import db, health
+
+    try:
+        message = _daily()
+    except BaseException as e:
+        if isinstance(e, SystemExit) and not e.code:
+            return
+        health.log_error("daily", e)
+        note = str(e) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+        db.set_setting(db.connect(), "daily_last", json.dumps({"at": db.now(), "ok": False, "note": note[:300]}))
+        raise
+    if message:
+        db.set_setting(db.connect(), "daily_last", json.dumps({"at": db.now(), "ok": True, "note": message[:300]}))
+
+
+def _daily() -> str | None:
     """The once-a-day check: a slow crawl, screening of anything new, and one summary in
     #log ("0 new postings today" included)."""
     from datetime import date, datetime, timedelta
@@ -68,7 +87,7 @@ def daily() -> None:
             sites.check_links(context, db.connect())
     except crawler.ElevateBlocked as e:
         asyncio.run(discord_bot.send("DISCORD_LOG_CHANNEL_ID", f"📋 Daily check, {today}: stopped, {e}"))
-        raise SystemExit(1)
+        raise SystemExit(f"stopped, {e}")
     finally:
         db.set_setting(conn, "daily_running", "")  # the Elevate session is closed
     asyncio.run(discord_bot.mark_cards({i: "expired" for i in db.expire_past_due(conn)}))
@@ -92,6 +111,19 @@ def daily() -> None:
         message += f"\n{counts['waiting']} more are waiting; they come in tomorrow (max {crawler.MAX_NEW_PER_RUN} a day)."
     print(message)
     asyncio.run(discord_bot.send("DISCORD_LOG_CHANNEL_ID", message[:2000]))
+    return message
+
+
+def health(mode: str = "") -> None:
+    """Print every part's health (green / orange / red); `health alert` posts new problems to #log."""
+    from interniq import health as checks
+
+    if mode == "alert":
+        print(checks.alert())
+        return
+    marks = {"ok": "OK  ", "warn": "WARN", "bad": "BAD "}
+    for i in checks.check():
+        print(f"{marks[i['level']]} {i['name']:<12} {i['state']:<16} {i['detail']}")
 
 
 def worker() -> None:
@@ -300,6 +332,7 @@ COMMANDS = {
     "crawl": crawl,
     "daily": daily,
     "worker": worker,
+    "health": health,
     "queue": queue,
     "inbox": inbox,
     "screen": screen,

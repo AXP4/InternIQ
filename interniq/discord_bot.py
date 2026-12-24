@@ -592,8 +592,17 @@ def run_command(*_) -> str:
     return "🔎 Daily check started; the summary lands in #log in a few minutes."
 
 
+def health_command(*_) -> str:
+    """Every part's health, the same list the dashboard shows."""
+    from interniq import health
+
+    dots = {"ok": "🟢", "warn": "🟠", "bad": "🔴"}
+    return "\n".join(f"{dots[i['level']]} **{i['name']}**: {i['state']} · {i['detail']}" for i in health.check())[:2000]
+
+
 COMMANDS = {
     "!status": status_message,
+    "!health": health_command,
     "!learning": learning_command,
     "!pause": pause_command,
     "!balance": balance_command,
@@ -630,6 +639,18 @@ def run() -> None:
     @client.event
     async def on_ready():
         print(f"Bot online as {client.user}. Commands: {', '.join(COMMANDS)}")
+        if not getattr(client, "beating", None):  # on_ready repeats after reconnects
+            from interniq import health
+
+            client.beating = health.keep_beating("bot")
+
+    @client.event
+    async def on_error(event: str, *args, **kwargs):
+        import sys
+
+        from interniq import health
+
+        health.log_error(f"bot:{event}", sys.exc_info()[1] or "unknown error")
 
     @client.event
     async def on_message(message: discord.Message):
@@ -658,6 +679,9 @@ def run() -> None:
             try:
                 answer, intents = await asyncio.to_thread(chat.reply, text, COMMANDS, past)
             except Exception as e:
+                from interniq import health
+
+                health.log_error("bot:chat", e)
                 answer, intents = f"Something broke: {str(e)[:200]}", []
             remember(message.channel.id, text, answer)
             await message.channel.send(answer[:2000])

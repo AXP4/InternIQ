@@ -18,7 +18,7 @@ import msvcrt
 import os
 import subprocess
 
-from interniq import config, db, discord_bot
+from interniq import config, db, discord_bot, health
 from interniq.elevate import clean_title
 
 LOCK = config.ROOT / "data" / "worker.lock"
@@ -95,12 +95,17 @@ def apply_one(posting_id: int) -> None:
         return
     if not package.load_summary(posting_id):
         print(f"{posting_id}: writing the resume and cover letter")
+        health.step("Writing the resume and cover letter")
         package.write(posting_id)
+    health.step("Documents ready")
     if posting["procedure"] == "Employer Email" or (posting["email"] and not posting["link"]):
+        health.step("Email card on Discord, waiting for you")
         email_apply.run_email([posting_id])
     elif posting["link"] or posting["procedure"] == "Accumulate Online":
+        health.step("Filling the application")
         run.run([posting_id])
     else:
+        health.step("Submit-it-yourself card on Discord")
         handoff.run_handoff([posting_id])
 
 
@@ -114,6 +119,7 @@ def work() -> None:
         print("a worker is already running; it will pick up the queue")
         handle.close()
         return
+    beating = health.keep_beating("worker")
     try:
         conn = db.connect()
         while (waiting := queue(conn)):
@@ -124,6 +130,7 @@ def work() -> None:
             row = conn.execute("SELECT org, title FROM postings WHERE id = ?", (posting_id,)).fetchone()
             label = f"{row['org']}, {clean_title(row['title'])}" if row else str(posting_id)
             print(f"== {posting_id} {label}", flush=True)
+            health.set_job(posting_id, label, "Started")
             why = "no decision on the approval card in time"
             app = db.get_application(conn, posting_id)
             if app and app["state"] == "skipped":  # an old Skip; Ali queued it again, so it's wanted now
@@ -135,7 +142,9 @@ def work() -> None:
                     raise
                 why = str(e)
                 print(f"{posting_id}: stopped ({e})", flush=True)
+                health.log_error(f"worker:{posting_id}", e)
             app = db.get_application(conn, posting_id)
+            health.set_job(None)
             if app and app["state"] in ("submitted", "skipped"):
                 remove(conn, posting_id)
                 continue
@@ -145,6 +154,11 @@ def work() -> None:
             break  # exit, so a retry runs any fixed code
         from interniq.applier import run
         run.intent_visit(conn)  # the ✅ messages for anything submitted while we waited
+    except BaseException as e:
+        health.log_error("worker", e)
+        raise
     finally:
+        beating.set()
+        health.set_job(None)
         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
         handle.close()

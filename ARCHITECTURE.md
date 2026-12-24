@@ -189,6 +189,17 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
 - Windows Task Scheduler runs `python -m interniq run` once a day (default 9 PM, set
   "wake the computer to run this task"). `!run` in Discord triggers it anytime.
 
+### 8. Health (`interniq/health.py`)
+- **Heartbeats:** the bot and the worker write a timestamp to `settings` every minute
+  (`heartbeat:bot`, `heartbeat:worker`); the worker also keeps `worker_job` (posting,
+  steps so far). The daily check records `daily_last` (when, worked or not).
+- **Errors:** every failure in the worker, the daily check and the bot goes to
+  `data/errors.log` with its traceback.
+- **Check:** `python -m interniq health` (or `!health`) turns these, the database's own
+  integrity check, the scheduled tasks, the queue, Elevate's block flag, waiting drivers
+  and a free Claude key check into green / orange / red items. `health alert` posts to
+  #log only when a red problem appears or clears.
+
 ## Data
 SQLite `data/interniq.db` tables:
 - `postings` (id, title, org, division, location, term, term_start, duration,

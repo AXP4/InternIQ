@@ -11,7 +11,7 @@ import re
 import time
 from pathlib import Path
 
-from interniq import browser, db, discord_bot
+from interniq import browser, db, discord_bot, health
 from interniq.applier import avature, drivers, eightfold, generic, greenhouse, icims, oracle, raise_jobs
 from interniq.applier import workday as wd
 from interniq.elevate import clean_title
@@ -408,6 +408,7 @@ def wait_for_decision(page, conn, posting_id: int, label: str, notes: dict, on_f
     With `on_fix`, the form is open behind the card: a Fix tap is a correction to the form
     (the bot sees the `live_form` setting and doesn't rewrite the package). on_fix(note)
     applies it and returns the updated notes, and a new card goes up."""
+    health.step("Approval card on Discord, waiting for your tap")
     live = f"live_form:{posting_id}"
     try:
         while True:

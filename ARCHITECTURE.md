@@ -200,6 +200,16 @@ it up. If something breaks halfway, the agent can resume from the last saved sta
   and a free Claude key check into green / orange / red items. `health alert` posts to
   #log only when a red problem appears or clears.
 
+### 9. Desktop app (`interniq/dashboard/`)
+- `python -m interniq app`: Flask (`app.py`) on 127.0.0.1 and a free port, shown in a
+  native window by pywebview (`window.py`, Edge WebView2). The page (`static/`) is plain
+  HTML, CSS and JavaScript: GET routes for health, the current job, applications, one
+  posting's details and files, logs and settings; POST routes for pause/resume, run the
+  check, queue a posting, Retry/Skip a held job, and settings (the daily task's on/off and
+  time via `schtasks`, postings per check, the 30-minute "InternIQ Health Check" task).
+- POSTs need the `X-InternIQ` header and the page's own origin, so another website open in
+  a browser can't press the buttons. No route can submit or approve an application.
+
 ## Data
 SQLite `data/interniq.db` tables:
 - `postings` (id, title, org, division, location, term, term_start, duration,

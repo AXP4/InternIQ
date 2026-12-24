@@ -45,6 +45,13 @@ flowchart LR
    button once; **Fix** takes a plain-English correction and edits the live form; **Skip**
    becomes a screening example.
 
+**Desktop app and health.** `python -m interniq app` opens a local control panel in its
+own window (Flask on 127.0.0.1, shown with pywebview): health lights for every part, the job
+being worked on step by step, the database as a searchable table, logs, and settings for
+the daily check. The bot and the worker write heartbeats, every failure goes to an error log
+with its traceback, and an optional 30-minute health check posts to Discord only when
+something breaks or recovers. Approvals stay on Discord.
+
 ## Site drivers
 
 Each driver exposes the same small interface (`read_page`, `fill_text`, `select_option`,
@@ -108,7 +115,7 @@ straight to me.
 
 Python 3.12 · Playwright · Anthropic API (Claude Haiku for screening, Claude Sonnet for
 form filling, structured outputs and tool use) · discord.py · SQLite ·
-reportlab + pypdf · Windows Task Scheduler
+reportlab + pypdf · Flask + pywebview (desktop app) · Windows Task Scheduler
 
 ## Project layout
 
@@ -119,7 +126,9 @@ interniq/
   writer/       application documents: PDF layout and checks
   applier/      filler (Claude tool loop), run loop, one driver per site, email applications
   outlook.py    emailed codes, verification links, sending approved email applications
-  discord_bot.py  cards, buttons, questions, !status / !pause / !resume / !run
+  discord_bot.py  cards, buttons, questions, !status / !health / !pause / !resume / !run
+  health.py     heartbeats, error log, health checks and alerts
+  dashboard/    desktop app: Flask routes (app.py), window (window.py), page (static/)
 scripts/        daily check launcher, Task Scheduler setup
 ```
 
@@ -155,4 +164,6 @@ python -m interniq email <id> [ids]   # email applications: approve on Discord, 
 python -m interniq dryrun <id> <url>  # fill a decoy job on the same site, stop before submit
 python -m interniq intend [id]        # click "I intend to apply" on the job board
 python -m interniq bot                # Discord bot (normally started at logon)
+python -m interniq app                # desktop app: health, applications, logs, settings
+python -m interniq health [alert]     # health of every part; alert posts new problems to Discord
 ```

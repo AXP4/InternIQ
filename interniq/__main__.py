@@ -108,7 +108,7 @@ def _daily() -> str | None:
         lines.append("Tap **Apply** or **Skip** on each card in #questions; Apply starts the application.")
         message = "\n".join(lines)
     if counts.get("waiting"):
-        message += f"\n{counts['waiting']} more are waiting; they come in tomorrow (max {crawler.MAX_NEW_PER_RUN} a day)."
+        message += f"\n{counts['waiting']} more are waiting; they come in tomorrow (max {crawler.max_new(conn)} a day)."
     print(message)
     asyncio.run(discord_bot.send("DISCORD_LOG_CHANNEL_ID", message[:2000]))
     return message
@@ -124,6 +124,13 @@ def health(mode: str = "") -> None:
     marks = {"ok": "OK  ", "warn": "WARN", "bad": "BAD "}
     for i in checks.check():
         print(f"{marks[i['level']]} {i['name']:<12} {i['state']:<16} {i['detail']}")
+
+
+def app() -> None:
+    """Open the InternIQ desktop app (health, applications, logs, settings)."""
+    from interniq.dashboard import window
+
+    window.run()
 
 
 def worker() -> None:
@@ -333,6 +340,7 @@ COMMANDS = {
     "daily": daily,
     "worker": worker,
     "health": health,
+    "app": app,
     "queue": queue,
     "inbox": inbox,
     "screen": screen,

@@ -194,6 +194,12 @@ def to_posting(row: dict, details: dict) -> dict:
     }
 
 
+def max_new(conn) -> int:
+    """Postings opened per crawl: the dashboard setting, capped at 30, else the default."""
+    value = db.get_setting(conn, "max_new_per_run", "")
+    return min(int(value), 30) if value.isdigit() and int(value) > 0 else MAX_NEW_PER_RUN
+
+
 def crawl(context: BrowserContext) -> dict:
     """Save every new ENSF posting. Returns counts for the summary message."""
     conn = db.connect()
@@ -209,8 +215,8 @@ def crawl(context: BrowserContext) -> dict:
         if row["id"] in known:
             db.touch(conn, row["id"], row["elevate_status"])
             continue
-        if new >= MAX_NEW_PER_RUN:
-            print(f"  stopping at {MAX_NEW_PER_RUN} new postings this run; the rest wait for the next one")
+        if new >= max_new(conn):
+            print(f"  stopping at {max_new(conn)} new postings this run; the rest wait for the next one")
             break
         browser.pause(6, 12)  # polite: one posting at a time, never in parallel
         stop_if_blocked(page)
